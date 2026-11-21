@@ -10,8 +10,10 @@ other jonasarts bundles.
 - PHP 8.4+
 - Composer
 - For the **integration** suite only: the `redis` PHP extension (phpredis) and a
-  reachable redis server. A ready-to-use `compose.yaml` is provided (see below).
-  The suite skips automatically when no redis is available.
+  reachable redis server (a ready-to-use `compose.yaml` is provided, see below),
+  and for the Doctrine part `pdo_mysql` / `pdo_pgsql` plus a throwaway MariaDB or
+  PostgreSQL database. Each part skips automatically when its backend is not
+  available.
 
 ## Install the dev dependencies
 
@@ -28,7 +30,7 @@ This pulls in PHPUnit, PHPStan, Rector and PHP-CS-Fixer (see `require-dev`).
 | Command | What it runs |
 |---------|--------------|
 | `composer test` | PHPUnit – **unit** suite (default suite) |
-| `composer test-integration` | PHPUnit – **integration** suite (live redis) |
+| `composer test-integration` | PHPUnit – **integration** suite (live redis / database) |
 | `composer phpstan` | Static analysis (`phpstan.dist.neon`) |
 | `composer cs-check` | PHP-CS-Fixer dry-run (report only) |
 | `composer cs` | PHP-CS-Fixer – apply fixes |
@@ -70,9 +72,9 @@ composer test
 vendor/bin/phpunit --testsuite unit
 ```
 
-### integration — `tests/RegistryTest.php`
+### integration — `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 
-End-to-end test of `RedisRegistry` against a **real** redis server. It skips
+`RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis server. It skips
 automatically when the phpredis extension is missing or no redis is reachable.
 Connection is configured via the `REDIS_HOST` / `REDIS_PORT` environment
 variables (defaults `127.0.0.1:6379`).
@@ -84,6 +86,23 @@ docker compose up -d          # start redis on 127.0.0.1:6379
 composer test-integration     # run the integration suite
 docker compose down           # stop
 ```
+
+`DoctrineRegistryIntegrationTest`: the Doctrine engine against a **real**
+MariaDB or PostgreSQL database, incl. 64-bit user ids (`2^31`, `PHP_INT_MAX`)
+and a schema-in-sync check (the equivalent of `doctrine:schema:validate`). It
+skips unless `REGISTRY_DATABASE_URL` is set. **The `registry` and `system`
+tables of that database are dropped and recreated**, so use a throwaway
+database:
+
+```bash
+REGISTRY_DATABASE_URL='pdo-mysql://root:root@127.0.0.1:3306/registry_test' \
+    composer test-integration -- --filter DoctrineRegistryIntegrationTest
+REGISTRY_DATABASE_URL='pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test' \
+    composer test-integration -- --filter DoctrineRegistryIntegrationTest
+```
+
+SQLite is not a meaningful target: its `INTEGER` is always 64 bit, so it cannot
+reveal a too-narrow column mapping.
 
 ## Running a single test
 
@@ -105,7 +124,8 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 ## Continuous integration
 
 `.github/workflows/ci.yml` runs the whole chain on a PHP 8.4 matrix: the unit
-and integration suites (the latter with a live redis service), PHPStan,
+and integration suites (the latter with live redis, MariaDB 11 and PostgreSQL 17
+services; the Doctrine test runs once per database), PHPStan,
 `composer rector-check` and `composer cs-check`. A green pipeline is the release
 gate.
 

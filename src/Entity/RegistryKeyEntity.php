@@ -31,7 +31,7 @@ class RegistryKeyEntity implements RegistryKeyInterface, Stringable
     #[ORM\GeneratedValue(strategy: 'AUTO')]
     private int $id = 0;
 
-    #[ORM\Column(name: 'userid', type: 'integer')]
+    #[ORM\Column(name: 'userid', type: 'bigint')]
     private int $user_id;
 
     #[ORM\Column(name: 'registrykey', type: 'string', length: 255, nullable: false)]

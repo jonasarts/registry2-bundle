@@ -5,6 +5,35 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [8.1.0] - 2026-11-21
+
+> **WARNING — schema change.** Every application using the Doctrine engine
+> (the default) must migrate the `registry` table, see
+> [Database migrations](docs/04-migration.md):
+>
+> - MariaDB/MySQL: `ALTER TABLE registry MODIFY userid BIGINT NOT NULL;`
+> - PostgreSQL: `ALTER TABLE registry ALTER COLUMN userid TYPE BIGINT;`
+>
+> The unique index `uix_userid_key_name` is kept; the table is rebuilt, which is
+> uncritical at the usual registry size. Existing data stays valid. The PHP API
+> is unchanged, hence a minor release (8.1.0).
+
+### Fixed
+
+- `registry.userid` is now mapped as `bigint` instead of `integer`, so user ids
+  across the full positive 64-bit range (`0 … 2^63−1`, e.g. UUID-derived ids)
+  work with the Doctrine engine. Before, ids `>= 2^31` failed with "out of range"
+  on PostgreSQL and MariaDB strict mode, and were silently clamped to
+  `2147483647` on MariaDB non-strict mode (all such users shared one row and the
+  second one violated `uix_userid_key_name`). The Redis engine was not affected.
+
+### Added
+
+- 64-bit user-id tests for both engines (round trip at `2^31` and `PHP_INT_MAX`,
+  isolation of ids differing only above bit 31), plus
+  `DoctrineRegistryIntegrationTest` running the Doctrine engine against a real
+  MariaDB/PostgreSQL (`REGISTRY_DATABASE_URL`); CI runs it against both.
+
 ## [8.0.1] - 2026-06-28
 
 ### Fixed

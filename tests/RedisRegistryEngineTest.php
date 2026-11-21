@@ -9,6 +9,7 @@ use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKey;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -30,6 +31,60 @@ interface TestRedisClient
     public function hGetAll(string $key): array;
 
     public function keys(string $pattern): array;
+}
+
+/**
+ * Minimal in-memory hash store implementing the redis methods the engine uses.
+ */
+final class InMemoryRedisClient implements TestRedisClient
+{
+    /** @var array<string, array<string, string>> */
+    public array $hashes = [];
+
+    public function hExists(string $key, string $field): int
+    {
+        return isset($this->hashes[$key][$field]) ? 1 : 0;
+    }
+
+    public function hDel(string $key, string ...$fields): int
+    {
+        $deleted = 0;
+        foreach ($fields as $field) {
+            if (isset($this->hashes[$key][$field])) {
+                unset($this->hashes[$key][$field]);
+                ++$deleted;
+            }
+        }
+
+        if ([] === ($this->hashes[$key] ?? null)) {
+            unset($this->hashes[$key]);
+        }
+
+        return $deleted;
+    }
+
+    public function hGet(string $key, string $field): string|false
+    {
+        return $this->hashes[$key][$field] ?? false;
+    }
+
+    public function hSet(string $key, string $field, string $value): int
+    {
+        $new = isset($this->hashes[$key][$field]) ? 0 : 1;
+        $this->hashes[$key][$field] = $value;
+
+        return $new;
+    }
+
+    public function hGetAll(string $key): array
+    {
+        return $this->hashes[$key] ?? [];
+    }
+
+    public function keys(string $pattern): array
+    {
+        return array_values(array_filter(array_keys($this->hashes), static fn (string $k): bool => fnmatch($pattern, $k)));
+    }
 }
 
 class RedisRegistryEngineTest extends TestCase
@@ -529,5 +584,63 @@ class RedisRegistryEngineTest extends TestCase
         $engine = $this->createEngine($redis);
 
         $engine->systemRead('mykey', 'myname', RegistryKeyType::STRING);
+    }
+
+    // --- 64-bit user ids (UUID-derived ids are mapped onto 0 .. 2^63-1) ---
+
+    /**
+     * @return iterable<string, array{int, string}>
+     */
+    public static function bigUserIdProvider(): iterable
+    {
+        yield '2^31 (first id beyond INT)' => [2 ** 31, 'reg:registry:2147483648:ui'];
+        yield '2^32 + 1' => [2 ** 32 + 1, 'reg:registry:4294967297:ui'];
+        yield 'PHP_INT_MAX (2^63-1)' => [\PHP_INT_MAX, 'reg:registry:9223372036854775807:ui'];
+    }
+
+    #[DataProvider('bigUserIdProvider')]
+    public function testBigUserIdRoundTrip(int $userId, string $expectedHashKey): void
+    {
+        $redis = new InMemoryRedisClient();
+        $engine = new RedisRegistryEngine($redis, self::PREFIX, self::DELIMITER);
+
+        $this->assertFalse($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertTrue($engine->registryWrite($userId, 'ui', 'state', RegistryKeyType::STRING, 'open'));
+
+        // the full decimal id is part of the hash key, nothing is truncated
+        $this->assertSame([$expectedHashKey], array_keys($redis->hashes));
+
+        $this->assertTrue($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('open', $engine->registryRead($userId, 'ui', 'state', RegistryKeyType::STRING));
+
+        $all = $engine->registryAll();
+        $this->assertCount(1, $all);
+        $this->assertSame($userId, $all[0]->getUserId());
+
+        $this->assertTrue($engine->registryDelete($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryRead($userId, 'ui', 'state', RegistryKeyType::STRING));
+    }
+
+    public function testUsersDifferingOnlyAboveBit31AreIsolated(): void
+    {
+        $userA = (1 << 32) | 7;
+        $userB = (2 << 32) | 7;
+
+        $engine = new RedisRegistryEngine(new InMemoryRedisClient(), self::PREFIX, self::DELIMITER);
+        $engine->registryWrite($userA, 'ui', 'state', RegistryKeyType::STRING, 'a');
+
+        $this->assertFalse($engine->registryExists($userB, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
+
+        $engine->registryWrite($userB, 'ui', 'state', RegistryKeyType::STRING, 'b');
+
+        $this->assertSame('a', $engine->registryRead($userA, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('b', $engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
+
+        $engine->registryDelete($userA, 'ui', 'state', RegistryKeyType::STRING);
+
+        $this->assertFalse($engine->registryExists($userA, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('b', $engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
     }
 }

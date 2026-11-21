@@ -80,7 +80,7 @@ jobs:
         run: composer test
 
   integration:
-    name: "Integration tests (live redis, PHP 8.4)"
+    name: "Integration tests (live redis, MariaDB, PostgreSQL, PHP 8.4)"
     runs-on: ubuntu-latest
     services:
       redis:
@@ -92,6 +92,30 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: registry_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: registry_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - uses: actions/checkout@v4
@@ -101,11 +125,21 @@ jobs:
         with:
           php-version: '8.4'
           tools: composer:v2
-          extensions: redis
+          extensions: redis, pdo_mysql, pdo_pgsql
           coverage: none
 
       - name: Install dependencies
         run: composer update --prefer-dist --no-progress
+
+      - name: Doctrine engine against MariaDB (strict mode)
+        env:
+          REGISTRY_DATABASE_URL: pdo-mysql://root:root@127.0.0.1:3306/registry_test
+        run: composer test-integration -- --filter DoctrineRegistryIntegrationTest --fail-on-skipped
+
+      - name: Doctrine engine against PostgreSQL
+        env:
+          REGISTRY_DATABASE_URL: pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test
+        run: composer test-integration -- --filter DoctrineRegistryIntegrationTest --fail-on-skipped
 
       - name: Integration tests
         env:

@@ -15,9 +15,10 @@
             <file>tests/EditableValueTest.php</file>
             <file>tests/RegistryExtensionTest.php</file>
         </testsuite>
-        <!-- Integration tests: require a live Redis server (auto-skipped if absent) -->
+        <!-- Integration tests: live Redis / database (REGISTRY_DATABASE_URL); auto-skipped if absent -->
         <testsuite name="integration">
             <file>tests/RegistryTest.php</file>
+            <file>tests/DoctrineRegistryIntegrationTest.php</file>
         </testsuite>
     </testsuites>
 

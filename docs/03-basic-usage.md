@@ -30,7 +30,8 @@ For lazy programmers, there are shortcuts to the above methods:
 - srd() -> systemReadDefault()
 - sd() -> systemDelete()
 
-\<UserID\> must be an integer type value.  
+\<UserID\> must be an integer type value in the range `0 … PHP_INT_MAX` (64 bit;
+UUID-derived ids are fine).  
 \<KeyString\> is a string value; best practice is to use them like namespaces.  
 \<NameString\> is a string value; use this string like a name.  
 \<TypeIdentifier\> is one of the following identifier strings:

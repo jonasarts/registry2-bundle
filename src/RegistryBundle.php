@@ -95,7 +95,7 @@ class RegistryBundle extends AbstractBundle
         $builder->setParameter('registry.engine', $config['engine']);
         $builder->setParameter('registry.ui.enabled', $config['ui']['enabled']);
 
-        new YamlFileLoader($builder, new FileLocator(\dirname(__DIR__).'/config'))->load('services.yaml');
+        new YamlFileLoader($builder, new FileLocator(__DIR__.'/../config'))->load('services.yaml');
 
         // Register exactly one registry implementation for the chosen engine and
         // bind RegistryInterface to it. Redis is only wired when selected, so

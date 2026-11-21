@@ -6,11 +6,15 @@ namespace jonasarts\Bundle\RegistryBundle\Tests;
 
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use Doctrine\ORM\Mapping\ClassMetadata;
+use Doctrine\ORM\Mapping\Driver\AttributeDriver;
+use Doctrine\Persistence\Mapping\RuntimeReflectionService;
 use InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 class DoctrineRegistryEngineTest extends TestCase
@@ -471,5 +475,114 @@ class DoctrineRegistryEngineTest extends TestCase
         $engine = $this->createEngine(systemRepo: $repo);
 
         $this->assertSame([], $engine->systemAll());
+    }
+
+    // --- 64-bit user ids (UUID-derived ids are mapped onto 0 .. 2^63-1) ---
+
+    public function testUserIdColumnIsMappedAsBigint(): void
+    {
+        $metadata = new ClassMetadata(RegistryKeyEntity::class);
+        $metadata->initializeReflection(new RuntimeReflectionService());
+        new AttributeDriver([])->loadMetadataForClass(RegistryKeyEntity::class, $metadata);
+
+        // 'integer' is 32 bit on MariaDB/PostgreSQL and rejects/clamps ids >= 2^31
+        $this->assertSame('bigint', $metadata->getTypeOfField('user_id'));
+        $this->assertSame('userid', $metadata->getColumnName('user_id'));
+        $this->assertFalse($metadata->isNullable('user_id'));
+    }
+
+    /**
+     * @return iterable<string, array{int}>
+     */
+    public static function bigUserIdProvider(): iterable
+    {
+        yield '2^31 (first id beyond INT)' => [2 ** 31];
+        yield '2^32 + 1' => [2 ** 32 + 1];
+        yield 'PHP_INT_MAX (2^63-1)' => [\PHP_INT_MAX];
+    }
+
+    #[DataProvider('bigUserIdProvider')]
+    public function testBigUserIdRoundTrip(int $userId): void
+    {
+        $engine = $this->createInMemoryEngine();
+
+        $this->assertFalse($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertTrue($engine->registryWrite($userId, 'ui', 'state', RegistryKeyType::STRING, 'open'));
+        $this->assertTrue($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('open', $engine->registryRead($userId, 'ui', 'state', RegistryKeyType::STRING));
+
+        $all = $engine->registryAll();
+        $this->assertCount(1, $all);
+        $this->assertSame($userId, $all[0]->getUserId());
+
+        $this->assertTrue($engine->registryDelete($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryExists($userId, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryRead($userId, 'ui', 'state', RegistryKeyType::STRING));
+    }
+
+    public function testUsersDifferingOnlyAboveBit31AreIsolated(): void
+    {
+        // identical low 32 bits; a 32-bit column would truncate/clamp both to the same row
+        $userA = (1 << 32) | 7;
+        $userB = (2 << 32) | 7;
+
+        $engine = $this->createInMemoryEngine();
+        $engine->registryWrite($userA, 'ui', 'state', RegistryKeyType::STRING, 'a');
+
+        $this->assertFalse($engine->registryExists($userB, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertFalse($engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
+
+        $engine->registryWrite($userB, 'ui', 'state', RegistryKeyType::STRING, 'b');
+
+        $this->assertSame('a', $engine->registryRead($userA, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('b', $engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertCount(2, $engine->registryAll());
+
+        $engine->registryDelete($userA, 'ui', 'state', RegistryKeyType::STRING);
+
+        $this->assertFalse($engine->registryExists($userA, 'ui', 'state', RegistryKeyType::STRING));
+        $this->assertSame('b', $engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
+    }
+
+    /**
+     * Engine backed by an in-memory entity store: findOneBy() matches criteria
+     * strictly against the entity getters, persist()/remove() mutate the store.
+     */
+    private function createInMemoryEngine(): DoctrineRegistryEngine
+    {
+        /** @var list<RegistryKeyEntity> $store */
+        $store = [];
+
+        $repo = $this->createStub(EntityRepository::class);
+        $repo->method('findOneBy')->willReturnCallback(static function (array $criteria) use (&$store): ?RegistryKeyEntity {
+            foreach ($store as $entity) {
+                $row = [
+                    'user_id' => $entity->getUserId(),
+                    'key' => $entity->getKey(),
+                    'name' => $entity->getName(),
+                    'type' => $entity->getType()->value,
+                ];
+                if (array_intersect_key($row, $criteria) === $criteria) {
+                    return $entity;
+                }
+            }
+
+            return null;
+        });
+        $repo->method('findAll')->willReturnCallback(static function () use (&$store): array {
+            return $store;
+        });
+
+        $em = $this->createStub(EntityManagerInterface::class);
+        $em->method('persist')->willReturnCallback(static function (RegistryKeyEntity $entity) use (&$store): void {
+            if (!\in_array($entity, $store, true)) {
+                $store[] = $entity;
+            }
+        });
+        $em->method('remove')->willReturnCallback(static function (RegistryKeyEntity $entity) use (&$store): void {
+            $store = array_values(array_filter($store, static fn (RegistryKeyEntity $e): bool => $e !== $entity));
+        });
+
+        return $this->createEngine(em: $em, registryRepo: $repo);
     }
 }

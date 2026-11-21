@@ -151,4 +151,25 @@ class RegistryTest extends TestCase
         $this->registry->registryDelete(self::USER, 'key', 'tmp', RegistryKeyType::STRING);
         $this->assertFalse($this->registry->registryExists(self::USER, 'key', 'tmp', RegistryKeyType::STRING));
     }
+
+    public function testBigUserIdsRoundTripAndStayIsolated(): void
+    {
+        // UUID-derived user ids span 0 .. 2^63-1; these differ only above bit 31
+        $userA = (1 << 32) | self::USER;
+        $userB = \PHP_INT_MAX;
+
+        $this->registry->registryWrite($userA, 'key', 'big', RegistryKeyType::STRING, 'a');
+
+        $this->assertTrue($this->registry->registryExists($userA, 'key', 'big', RegistryKeyType::STRING));
+        $this->assertSame('a', $this->registry->registryRead($userA, 'key', 'big', RegistryKeyType::STRING));
+        $this->assertFalse($this->registry->registryExists(self::USER, 'key', 'big', RegistryKeyType::STRING));
+        $this->assertFalse($this->registry->registryExists($userB, 'key', 'big', RegistryKeyType::STRING));
+
+        $this->registry->registryWrite($userB, 'key', 'big', RegistryKeyType::STRING, 'b');
+        $this->assertSame('b', $this->registry->registryRead($userB, 'key', 'big', RegistryKeyType::STRING));
+
+        $this->registry->registryDelete($userA, 'key', 'big', RegistryKeyType::STRING);
+        $this->assertFalse($this->registry->registryExists($userA, 'key', 'big', RegistryKeyType::STRING));
+        $this->assertSame('b', $this->registry->registryRead($userB, 'key', 'big', RegistryKeyType::STRING));
+    }
 }

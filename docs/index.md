@@ -21,7 +21,7 @@ Operations
 ----------
 
 * [Optional CRUD UI](05-crud-ui.md)
-* [Database migration (value NOT NULL)](04-migration.md)
+* [Database migrations (userid BIGINT, value NOT NULL)](04-migration.md)
 * [Upgrade from 7.x to 8.0](UPGRADE-8.0.md)
 
 Development
