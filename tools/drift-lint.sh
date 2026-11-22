@@ -98,6 +98,16 @@ for b in "${BUNDLES[@]}"; do
     [ "$cased" = "tests" ] || [ -z "$cased" ] || note "tests directory not lowercase in git: '$cased'"
   fi
 
+  # A test kernel must keep its project dir out of the bundle root (otherwise
+  # FrameworkBundle's debug dump writes config/reference.php into the repo).
+  if [ -d "$dir/tests" ]; then
+    while IFS= read -r k; do
+      [ -n "$k" ] || continue
+      grep -q 'function getProjectDir' "$k" || note "test kernel without getProjectDir() override: ${k#"$dir"/}"
+    done < <(grep -rlE 'extends[[:space:]]+(\\?Symfony\\Component\\HttpKernel\\)?Kernel\b' "$dir/tests" --include='*.php' 2>/dev/null)
+  fi
+  [ -f "$dir/config/reference.php" ] && note "config/reference.php present (test-kernel dump artifact)"
+
   cj="$dir/composer.json"
   if [ -f "$cj" ]; then
     # No "version" field (Packagist derives it from the VCS tag).

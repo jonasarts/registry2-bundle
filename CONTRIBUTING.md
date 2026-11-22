@@ -48,6 +48,12 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
   - PSR-4: `…\<Bundle>\` → `src/`, `…\<Bundle>\Tests\` → `tests/`.
   - Test suites are `unit` and `integration` (a bundle without integration tests
     omits the latter).
+  - A test kernel (`tests/**`, `extends Kernel`) overrides `getProjectDir()`,
+    `getCacheDir()` and `getLogDir()` to paths under
+    `sys_get_temp_dir().'/<bundle-name>'`. Nothing may be written into the bundle
+    root: with the bundle root as project dir, FrameworkBundle's debug-mode dump
+    writes `config/reference.php` into the repo (and the dist) whenever a
+    `config/` directory exists.
 - **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
   `test` (= `phpunit --testsuite unit`), and `test-integration` where applicable.
 - **Docs**: `docs/index.md`, `01-install.md`, `02-configuration.md` (only where the
@@ -79,7 +85,7 @@ which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 
 `tools/drift-lint.sh` diffs every active bundle against this template (required
 files, forbidden process docs, composer scripts, pinned dev-tool versions,
-lowercase `tests/`). Run it from the directory that holds all the bundle repos:
+lowercase `tests/`, test-kernel `getProjectDir()` override). Run it from the directory that holds all the bundle repos:
 
 ```bash
 bash registry2-bundle/tools/drift-lint.sh
