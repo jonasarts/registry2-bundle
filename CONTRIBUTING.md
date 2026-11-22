@@ -2,7 +2,7 @@
 
 This bundle follows the shared jonasarts Symfony-bundle conventions. **registry2
 is the canonical template**; the other bundles (`google-authenticator`,
-`phpqrcode`, `tcpdf`) are kept aligned with it (see [Drift lint](#drift-lint)).
+`phpqrcode`, `tcpdf2`) are kept aligned with it (see [Drift lint](#drift-lint)).
 
 This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not
 in the Composer dist.

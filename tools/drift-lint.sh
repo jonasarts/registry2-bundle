@@ -17,7 +17,7 @@ BUNDLES=(
   registry2-bundle
   google-authenticator-bundle
   phpqrcode-bundle
-  tcpdf-bundle
+  tcpdf2-bundle
 )
 
 # Files every active bundle must ship.
@@ -59,6 +59,13 @@ REQUIRED_DEV=(
   "phpstan/phpstan=^2.0"
   "rector/rector=^2.0"
   "phpunit/phpunit=^12.0 || ^13.0"
+)
+
+# Documented per-bundle deviations from REQUIRED_DEV: "bundle|package=constraint".
+# tcpdf2-bundle supports PHP 8.2, and PHPUnit 12+ needs PHP 8.3, so it also
+# allows PHPUnit 11 (see its rector.php / CI matrix).
+DEV_OVERRIDES=(
+  "tcpdf2-bundle|phpunit/phpunit=^11.0 || ^12.0 || ^13.0"
 )
 
 # Resolve the container root = parent of this script's bundle.
@@ -124,6 +131,9 @@ for b in "${BUNDLES[@]}"; do
     for entry in "${REQUIRED_DEV[@]}"; do
       pkg="${entry%%=*}"
       want="${entry#*=}"
+      for o in "${DEV_OVERRIDES[@]}"; do
+        [ "${o%%|*}" = "$b" ] && [ "$(o2="${o#*|}"; echo "${o2%%=*}")" = "$pkg" ] && want="${o#*=}"
+      done
       have="$(composer_get "$cj" "require-dev.$pkg")"
       [ "$have" = "$want" ] || note "require-dev $pkg = '$have' (expected '$want')"
     done
