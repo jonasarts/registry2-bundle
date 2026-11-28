@@ -6,9 +6,13 @@
 #
 #   bash registry2-bundle/tools/drift-lint.sh
 #
-# It checks every active bundle for the agreed structure, composer scripts and
-# pinned dev-tool versions, and exits non-zero on any drift. It is a maintainer
-# tool (cross-repository); it is export-ignored and never shipped in the dist.
+# It checks every active bundle for the agreed structure, composer scripts,
+# pinned dev-tool versions, the PHP floor and language level, the strict PHPUnit
+# config, pinned CI actions/tools and Renovate settings, the local cleanup
+# workflow (fix/check/hooks + pre-commit hook), the finality sweep test and the
+# per-checkout test-kernel temp dir, and exits non-zero on any drift. It is a
+# maintainer tool (cross-repository); it is export-ignored and never shipped in
+# the dist.
 
 set -uo pipefail
 
@@ -50,7 +54,10 @@ FORBIDDEN_FILES=(
 )
 
 # composer scripts every bundle must define.
-REQUIRED_SCRIPTS=(cs cs-check rector rector-check phpstan test)
+REQUIRED_SCRIPTS=(cs cs-check rector rector-check phpstan test fix check hooks)
+
+# Local-workflow scripts that also need a scripts-descriptions entry.
+DESCRIBED_SCRIPTS=(fix check hooks)
 
 # Pinned dev-tool constraints (composer normalizes "|" to " || ").
 # "package=constraint" entries (indexed array → portable to bash 3.2 on macOS).
@@ -62,10 +69,20 @@ REQUIRED_DEV=(
 )
 
 # Documented per-bundle deviations from REQUIRED_DEV: "bundle|package=constraint".
-# tcpdf2-bundle supports PHP 8.2, and PHPUnit 12+ needs PHP 8.3, so it also
-# allows PHPUnit 11 (see its rector.php / CI matrix).
+# tcpdf2-bundle stays on PHP 8.2 (see PHP_OVERRIDES), and PHPUnit 12+ needs
+# PHP 8.3, so it also allows PHPUnit 11 (see its rector.php / CI matrix).
 DEV_OVERRIDES=(
   "tcpdf2-bundle|phpunit/phpunit=^11.0 || ^12.0 || ^13.0"
+)
+
+# PHP floor (require.php). Rector's set and PHPStan's phpVersion must match it.
+REQUIRED_PHP=">=8.3"
+
+# Documented per-bundle deviations from REQUIRED_PHP: "bundle|constraint".
+# tcpdf2-bundle: deliberate, documented in its CLAUDE.md (tc-lib-pdf supports
+# PHP 8.2); decided by the maintainer on 2026-11-29.
+PHP_OVERRIDES=(
+  "tcpdf2-bundle|>=8.2"
 )
 
 # Resolve the container root = parent of this script's bundle.
@@ -115,6 +132,69 @@ for b in "${BUNDLES[@]}"; do
   fi
   [ -f "$dir/config/reference.php" ] && note "config/reference.php present (test-kernel dump artifact)"
 
+  # A test kernel keeps its cache in a temp dir unique per checkout, PHP version
+  # and dependency set (xxh128 key), so no checkout loads a container compiled by
+  # another one.
+  if [ -d "$dir/tests" ]; then
+    while IFS= read -r k; do
+      [ -n "$k" ] || continue
+      grep -q 'xxh128' "$k" || note "test kernel temp dir not unique per checkout/PHP/deps (no xxh128 key): ${k#"$dir"/}"
+    done < <(grep -rlE 'use[[:space:]]+MicroKernelTrait|extends[[:space:]]+(\\?Symfony\\Component\\HttpKernel\\)?Kernel([^A-Za-z_]|$)' "$dir/tests" --include='*.php' 2>/dev/null)
+
+    # The finality convention is guarded by a test that sweeps src/.
+    [ -n "$(find "$dir/tests" -name '*Finality*Test.php' -print -quit 2>/dev/null)" ] \
+      || note "missing finality sweep test (tests/**/*Finality*Test.php)"
+  fi
+
+  # Strict PHPUnit config: fail on warnings, deprecations and risky tests, and
+  # never hide deprecations of the bundle's own API via ignoreIndirectDeprecations.
+  pu="$dir/phpunit.dist.xml"
+  if [ -f "$pu" ]; then
+    for attr in failOnWarning failOnDeprecation failOnRisky; do
+      grep -q "$attr=\"true\"" "$pu" || note "phpunit.dist.xml: $attr=\"true\" missing"
+    done
+    grep -q 'ignoreIndirectDeprecations' "$pu" && note "phpunit.dist.xml: ignoreIndirectDeprecations must not be used"
+  fi
+
+  # CI: every action pinned to a commit SHA with the version as comment, and the
+  # CI tools pinned to exact versions.
+  ci="$dir/.github/workflows/ci.yml"
+  if [ -f "$ci" ]; then
+    while IFS= read -r line; do
+      [ -n "$line" ] || continue
+      note "ci.yml: action not pinned to a commit SHA (# vX.Y.Z): $(echo "$line" | sed -E 's/^[[:space:]]*-?[[:space:]]*//')"
+    done < <(grep -E '^[[:space:]]*-?[[:space:]]*uses:' "$ci" | grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v?[0-9]')
+    for tool in composer-require-checker composer-unused; do
+      grep -qE "tools:.*$tool" "$ci" && ! grep -qE "tools:.*$tool:[0-9]" "$ci" && note "ci.yml: $tool not pinned to an exact version"
+    done
+  fi
+
+  # Renovate keeps the pins current and waits before auto-merging.
+  rj="$dir/renovate.json"
+  if [ -f "$rj" ]; then
+    while IFS= read -r msg; do
+      [ -n "$msg" ] && note "$msg"
+    done < <(php -r '
+      $j = json_decode(file_get_contents($argv[1]), true);
+      if (!is_array($j)) { echo "renovate.json: invalid JSON\n"; exit; }
+      if (!in_array("helpers:pinGitHubActionDigests", $j["extends"] ?? [], true)) { echo "renovate.json: extends lacks helpers:pinGitHubActionDigests\n"; }
+      foreach ($j["packageRules"] ?? [] as $i => $r) {
+        if (($r["automerge"] ?? false) && !isset($r["minimumReleaseAge"])) { echo "renovate.json: automerge rule #$i without minimumReleaseAge\n"; }
+      }
+    ' "$rj")
+  fi
+
+  # Local cleanup workflow: versioned, executable pre-commit hook, export-ignored.
+  if [ -d "$dir/.git" ]; then
+    mode="$(git -C "$dir" ls-files -s -- .githooks/pre-commit | awk '{print $1}')"
+    if [ -z "$mode" ]; then
+      note "missing versioned .githooks/pre-commit"
+    elif [ "$mode" != "100755" ]; then
+      note ".githooks/pre-commit is not executable in git (mode $mode)"
+    fi
+  fi
+  grep -qE '^/\.githooks[[:space:]]+export-ignore' "$dir/.gitattributes" 2>/dev/null || note ".gitattributes: /.githooks not export-ignored"
+
   cj="$dir/composer.json"
   if [ -f "$cj" ]; then
     # No "version" field (Packagist derives it from the VCS tag).
@@ -127,6 +207,26 @@ for b in "${BUNDLES[@]}"; do
     for s in "${REQUIRED_SCRIPTS[@]}"; do
       composer_get "$cj" "scripts.$s" >/dev/null || note "missing composer script: $s"
     done
+    for s in "${DESCRIBED_SCRIPTS[@]}"; do
+      composer_get "$cj" "scripts-descriptions.$s" >/dev/null || note "missing scripts-descriptions entry: $s"
+    done
+    [ "$(composer_get "$cj" "scripts.hooks")" = "git config core.hooksPath .githooks" ] \
+      || note 'composer script "hooks" must be "git config core.hooksPath .githooks"'
+
+    # PHP floor, and the language level of Rector / PHPStan that goes with it.
+    want_php="$REQUIRED_PHP"
+    for o in "${PHP_OVERRIDES[@]}"; do
+      [ "${o%%|*}" = "$b" ] && want_php="${o#*|}"
+    done
+    have_php="$(composer_get "$cj" "require.php")"
+    [ "$have_php" = "$want_php" ] || note "require php = '$have_php' (expected '$want_php')"
+    ver="${want_php#>=}"                 # 8.3
+    set_name="php${ver/./}"              # php83
+    phpstan_min="${ver/./0}00"           # 80300
+    grep -qE "withPhpSets\($set_name:[[:space:]]*true\)" "$dir/rector.php" 2>/dev/null \
+      || note "rector.php: withPhpSets($set_name: true) expected for PHP $want_php"
+    grep -qE "phpVersion:[[:space:]]*$phpstan_min|min:[[:space:]]*$phpstan_min" "$dir/phpstan.dist.neon" 2>/dev/null \
+      || note "phpstan.dist.neon: phpVersion (min) $phpstan_min expected for PHP $want_php"
     # Pinned dev-tool versions.
     for entry in "${REQUIRED_DEV[@]}"; do
       pkg="${entry%%=*}"

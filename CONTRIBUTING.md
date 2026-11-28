@@ -116,9 +116,16 @@ which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 
 ## Drift lint
 
-`tools/drift-lint.sh` diffs every active bundle against this template (required
-files, forbidden process docs, composer scripts, pinned dev-tool versions,
-lowercase `tests/`, test-kernel `getProjectDir()` override). Run it from the directory that holds all the bundle repos:
+`tools/drift-lint.sh` diffs every active bundle against this template: required
+files, forbidden process docs, composer scripts (incl. `fix` / `check` / `hooks`
+with descriptions), pinned dev-tool versions, the PHP floor with the matching
+Rector set and PHPStan `phpVersion`, the strict PHPUnit config (no
+`ignoreIndirectDeprecations`), SHA-pinned CI actions and exact CI-tool versions,
+the Renovate pin preset and `minimumReleaseAge`, an executable, export-ignored
+`.githooks/pre-commit`, a finality sweep test, lowercase `tests/`, and the test
+kernel's `getProjectDir()` override and per-checkout (`xxh128`) temp dir.
+Documented per-bundle deviations live in `DEV_OVERRIDES` / `PHP_OVERRIDES`
+(currently: tcpdf2-bundle stays on PHP 8.2). Run it from the directory that holds all the bundle repos:
 
 ```bash
 bash registry2-bundle/tools/drift-lint.sh
