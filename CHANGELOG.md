@@ -50,6 +50,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `RegistryKey`, `SystemKey`, `RegistryType`, `SystemType`, `DoctrineRegistry`,
   `RedisRegistry`. Type-hint the interfaces instead.
 
+### Security
+
+- CRUD UI: the edit form wrote to the key named in the submitted form fields,
+  not to the one in the URL. The identity fields were only HTML-`readonly`, so a
+  crafted POST to `/registry/edit?user_id=3&key=app&name=color&type=s` with
+  `registry[user_id]=99&registry[key]=other&registry[name]=evil` overwrote
+  `(99, other, evil)` instead (with the Doctrine engine also changing its type).
+  In edit mode the identity fields are now `disabled` (submitted values are
+  ignored) and the write uses the validated URL parameters. Same for the system
+  edit form.
+
 ## [8.1.0] - 2026-11-21
 
 > **WARNING — schema change.** Every application using the Doctrine engine

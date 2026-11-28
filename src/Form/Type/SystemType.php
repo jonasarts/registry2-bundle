@@ -37,6 +37,10 @@ class SystemType extends AbstractType
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        // In edit mode the identity (key, name, type) comes from the validated
+        // URL parameters only: disabled fields are rendered for display but
+        // ignore submitted data, so a tampered POST cannot redirect the write
+        // to another key.
         $read_only = 'edit' == $options['mode'];
 
         $builder
@@ -46,7 +50,7 @@ class SystemType extends AbstractType
                     new Length(max: 255),
                 ],
                 'required' => true,
-                'attr' => $read_only ? ['readonly' => true] : [],
+                'disabled' => $read_only,
             ])
             ->add('name', TextType::class, [
                 'constraints' => [
@@ -54,7 +58,7 @@ class SystemType extends AbstractType
                     new Length(max: 255),
                 ],
                 'required' => true,
-                'attr' => $read_only ? ['readonly' => true] : [],
+                'disabled' => $read_only,
             ])
             // EnumType maps the submitted value ('i', 'b', ...) to RegistryKeyType;
             // a plain ChoiceType passed the string to setType(RegistryKeyType).

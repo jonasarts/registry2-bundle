@@ -176,6 +176,48 @@ final class CrudUiTest extends BundleKernelTestCase
         }
     }
 
+    /**
+     * The edit form renders the identity fields only for display: a POST that
+     * carries a different user id, key or name must still write exactly the key
+     * named in the URL, and must not touch the key named in the body.
+     */
+    public function testEditWritesOnlyTheKeyNamedInTheUrl(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->registryWrite(99, 'other', 'evil', RegistryKeyType::INTEGER, 7);
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('other', 'evil', RegistryKeyType::INTEGER, 7);
+
+        $crawler = $client->request('GET', '/registry/edit?user_id=3&key=app&name=color&type=s');
+        $token = $crawler->filter('input[name="registry[_token]"]')->attr('value');
+        $client->request('POST', '/registry/edit?user_id=3&key=app&name=color&type=s', ['registry' => [
+            'user_id' => '99',
+            'key' => 'other',
+            'name' => 'evil',
+            'value' => 'pwn',
+            '_token' => $token,
+        ]]);
+        $this->assertResponseRedirects('/registry/');
+        $this->assertSame('pwn', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+        $this->assertSame(7, $registry->registryRead(99, 'other', 'evil', RegistryKeyType::INTEGER));
+        $this->assertFalse($registry->registryExists(99, 'other', 'evil', RegistryKeyType::STRING));
+
+        $crawler = $client->request('GET', '/system/edit?key=app&name=color&type=s');
+        $token = $crawler->filter('input[name="system[_token]"]')->attr('value');
+        $client->request('POST', '/system/edit?key=app&name=color&type=s', ['system' => [
+            'key' => 'other',
+            'name' => 'evil',
+            'value' => 'pwn',
+            '_token' => $token,
+        ]]);
+        $this->assertResponseRedirects('/system/');
+        $this->assertSame('pwn', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+        $this->assertSame(7, $registry->systemRead('other', 'evil', RegistryKeyType::INTEGER));
+        $this->assertFalse($registry->systemExists('other', 'evil', RegistryKeyType::STRING));
+    }
+
     public function testInvalidKeyReferencesAreNotFound(): void
     {
         $client = $this->client();

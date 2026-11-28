@@ -100,8 +100,8 @@ class SystemController extends AbstractController
         $entity = new SysKey();
 
         // The key is identified by validated discrete parameters on GET and on
-        // POST (the form posts back to the same URL). The type field is
-        // disabled in edit mode, so a POST does not carry it.
+        // POST (the form posts back to the same URL). The identity fields are
+        // disabled in edit mode, so submitted values for them are ignored.
         $key = (string) $request->query->get('key', '');
         $name = (string) $request->query->get('name', '');
         $type = RegistryKeyType::tryFrom((string) $request->query->get('type', ''));
@@ -123,7 +123,8 @@ class SystemController extends AbstractController
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
-            if (!$this->write($entity->getKey(), $entity->getName(), $entity->getType(), $entity->getValue())) {
+            // Write exactly the key named in the URL, never a submitted identity.
+            if (!$this->write($key, $name, $type, $entity->getValue())) {
                 $this->addFlash('error', 'SystemController.edit: error on write');
             }
 
