@@ -61,6 +61,11 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
   topics as needed, and `docs/test.md`. The changelog is the root `CHANGELOG.md`
   ([Keep a Changelog](https://keepachangelog.com/) + [SemVer](https://semver.org/)).
   Numbered doc sequences are contiguous (no gaps).
+- **Class finality**: new classes are `final` (DTOs / value objects `final
+  readonly`), except abstract bases, documented extension points and Doctrine
+  entities. Existing non-final public classes get `@final` in a minor and become
+  `final` in the next major; a service gets an interface + service alias first so
+  it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector` stays off.
 - **Dist hygiene**: `tests/`, `docs/`, CI configs, tooling configs,
   `CONTRIBUTING.md`, `CLAUDE.md` and the dev tooling are kept out of the Composer
   dist via `.gitattributes export-ignore`. `composer.lock` is git-ignored
