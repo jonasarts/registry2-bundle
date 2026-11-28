@@ -89,7 +89,28 @@ composer test
 vendor/bin/phpunit --testsuite unit
 ```
 
-### integration — `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
+### integration — kernel tests (no external service)
+
+`BundleWiringTest` and `CrudUiTest` boot `tests/TestKernel.php`
+(FrameworkBundle, DoctrineBundle on in-memory SQLite; for the UI also Twig and
+Security). The kernel is configured per test scenario (engine, UI on/off) and
+keeps its cache in a temp dir unique per checkout, PHP version, dependency set
+and scenario.
+
+- `BundleWiringTest` — the bundle in a compiled container: Doctrine is the
+  default engine, the entities are picked up by DoctrineBundle's auto-mapping,
+  an application service gets `RegistryInterface` through autowiring, write /
+  read / delete work through it (incl. `PHP_INT_MAX` user ids), the defaults
+  file is the last fallback, the Redis engine uses the configured client
+  service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
+  are off by default.
+- `CrudUiTest` — `registry.ui.enabled: true` with the documented route import:
+  anonymous requests get 401, users without the configured role 403; the admin
+  creates, edits and deletes registry and system keys through the forms; delete
+  requires POST (405 otherwise) and a valid CSRF token (403 otherwise); invalid
+  key references are 404.
+
+### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis server. It skips
 automatically when the phpredis extension is missing or no redis is reachable.

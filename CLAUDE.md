@@ -21,7 +21,10 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   `composer phpstan`, `composer test`, `composer test-integration` (with redis),
   `composer audit`, plus `composer-require-checker check
   --config-file=composer-require-checker.json` and `composer-unused`.
-- The integration suite needs redis: `docker compose up -d` first.
+- The integration suite boots a test kernel (in-memory SQLite, no service needed);
+  its live-redis / database parts skip unless redis (`docker compose up -d`) or
+  `REGISTRY_DATABASE_URL` is available. The CRUD UI test uses exactly the route
+  import documented in docs/ — keep both in sync.
 
 ## Never
 

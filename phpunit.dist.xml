@@ -8,6 +8,10 @@
          failOnRisky="true"
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
+    <php>
+        <!-- quiet Symfony's default stderr logger in kernel tests -->
+        <server name="SHELL_VERBOSITY" value="-1"/>
+    </php>
     <testsuites>
         <!-- Pure unit tests: no Kernel, no live DB/Redis (engine clients mocked) -->
         <testsuite name="unit">
@@ -23,6 +27,8 @@
         <testsuite name="integration">
             <file>tests/RegistryTest.php</file>
             <file>tests/DoctrineRegistryIntegrationTest.php</file>
+            <file>tests/BundleWiringTest.php</file>
+            <file>tests/CrudUiTest.php</file>
         </testsuite>
     </testsuites>
 

@@ -23,7 +23,7 @@ composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
 composer phpstan                # PHPStan
 composer test                   # unit suite
-composer test-integration       # integration suite (needs redis)
+composer test-integration       # integration suite (kernel tests; redis/DB parts skip without services)
 docker compose down
 ```
 

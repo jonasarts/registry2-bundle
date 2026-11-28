@@ -1,0 +1,27 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * This file is part of the Registry bundle package.
+ *
+ * (c) Jonas Hauser <symfony@jonasarts.com>
+ *
+ * This source file is subject to the MIT license that is bundled
+ * with this source code in the file LICENSE.
+ */
+
+namespace jonasarts\Bundle\RegistryBundle\Tests;
+
+use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
+
+/**
+ * Stands in for an application service that type-hints RegistryInterface and
+ * gets it through autowiring (registered by TestKernel as `test.registry_consumer`).
+ */
+final readonly class RegistryConsumer
+{
+    public function __construct(public RegistryInterface $registry)
+    {
+    }
+}
