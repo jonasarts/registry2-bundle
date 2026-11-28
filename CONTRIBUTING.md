@@ -82,6 +82,11 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
 - unit tests on a PHP 8.4/8.5 × highest/lowest dependency matrix
 - the integration suite against a live redis service
 
+GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
+the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)
+keeps the pins current and waits 3 days (`minimumReleaseAge`) before it
+auto-merges an update.
+
 `composer-require-checker` is configured via `composer-require-checker.json`,
 which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 (declared in `suggest` + `require-dev`).

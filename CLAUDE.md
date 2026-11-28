@@ -45,6 +45,9 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); the top
   section is `Unreleased` until tagged.
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
+- CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
+  CI tools to exact versions; Renovate keeps them current with a 3-day
+  `minimumReleaseAge` before auto-merge. Never switch back to floating tags.
 - Class finality: new classes are `final` unless built for extension (abstract
   bases, documented extension points) or Doctrine entities (proxies subclass
   them). DTOs / value objects are `final readonly`. An existing non-final public
