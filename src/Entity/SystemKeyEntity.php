@@ -29,7 +29,9 @@ class SystemKeyEntity implements SystemKeyInterface, Stringable
     #[ORM\Column(name: 'id', type: 'integer')]
     #[ORM\Id]
     #[ORM\GeneratedValue(strategy: 'AUTO')]
-    private int $id = 0;
+    // Nullable: Doctrine resets the identifier to null after a DELETE (older ORM
+    // 3.x releases assign null directly, which a non-nullable int rejects).
+    private ?int $id = null;
 
     #[ORM\Column(name: 'systemkey', type: 'string', length: 255, nullable: false)]
     #[Assert\NotBlank]
@@ -62,7 +64,7 @@ class SystemKeyEntity implements SystemKeyInterface, Stringable
      */
     public function getId(): int
     {
-        return $this->id;
+        return $this->id ?? 0;
     }
 
     /**

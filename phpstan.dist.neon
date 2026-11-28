@@ -1,3 +1,7 @@
+includes:
+    # Doctrine-aware analysis (e.g. ORM-generated ids are written by Doctrine).
+    - vendor/phpstan/phpstan-doctrine/extension.neon
+
 parameters:
     level: 8
     paths:

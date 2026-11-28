@@ -17,7 +17,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Development: `composer fix` / `composer check` / `composer hooks` and a
   versioned pre-commit hook; PHPUnit fails on warnings, deprecations and risky
   tests; lowest-dependency jobs run on PHP 8.3 (unit and integration);
-  GitHub Actions and CI tools are pinned.
+  GitHub Actions and CI tools are pinned; PHPStan uses phpstan/phpstan-doctrine.
+
+### Fixed
+
+- Doctrine engine: deleting a registry or system key failed with older
+  doctrine/orm 3.x releases (e.g. 3.0) with "Cannot assign null to property
+  RegistryKeyEntity::$id of type int", because Doctrine resets the identifier to
+  null after a DELETE. The `id` property is now nullable; `getId()` still returns
+  an `int` (0 before the entity is persisted). The database schema is unchanged.
 
 ### Deprecated
 

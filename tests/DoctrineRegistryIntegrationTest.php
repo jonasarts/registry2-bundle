@@ -99,7 +99,11 @@ class DoctrineRegistryIntegrationTest extends TestCase
 
     public function testUserIdColumnIsBigintAndSchemaIsInSync(): void
     {
-        $table = $this->em->getConnection()->createSchemaManager()->introspectTableByUnquotedName('registry');
+        $schemaManager = $this->em->getConnection()->createSchemaManager();
+        // DBAL < 4.3 (lowest deps) only has introspectTable()
+        $table = method_exists($schemaManager, 'introspectTableByUnquotedName')
+            ? $schemaManager->introspectTableByUnquotedName('registry')
+            : $schemaManager->introspectTable('registry');
 
         $this->assertInstanceOf(BigIntType::class, $table->getColumn('userid')->getType());
 
