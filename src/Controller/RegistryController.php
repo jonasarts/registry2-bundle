@@ -112,6 +112,12 @@ class RegistryController extends AbstractController
             throw $this->createNotFoundException('Invalid registry key reference');
         }
 
+        // Edit never creates a key: a well-formed reference to a key that does
+        // not exist is 404 on GET and on POST.
+        if (!$this->registry->registryExists($userId, $key, $name, $type)) {
+            throw $this->createNotFoundException('Unknown registry key');
+        }
+
         $entity->setUserId($userId);
         $entity->setKey($key);
         $entity->setName($name);

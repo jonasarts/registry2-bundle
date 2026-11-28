@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   now stored as an empty string (boolean false is stored that way), and the
   value field is no longer HTML-`required`. Invalid submissions now answer
   HTTP 422 instead of 200.
+- CRUD UI: editing a key that does not exist (a well-formed but unknown
+  `user_id`/`key`/`name`/`type` reference) showed an empty form, and saving it
+  created the key. It now answers 404 on GET and POST, as documented.
 
 ### Deprecated
 

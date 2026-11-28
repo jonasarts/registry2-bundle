@@ -305,4 +305,45 @@ final class CrudUiTest extends BundleKernelTestCase
             $this->assertSame(404, $client->getResponse()->getStatusCode(), $uri);
         }
     }
+
+    /**
+     * A well-formed reference to a key that does not exist is 404 on GET and
+     * POST, and the POST creates nothing. Each reference differs from an
+     * existing key in exactly one identity component.
+     */
+    public function testEditOfAnUnknownKeyIsNotFound(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+
+        $crawler = $client->request('GET', '/registry/edit?user_id=3&key=app&name=color&type=s');
+        $registryToken = $crawler->filter('input[name="registry[_token]"]')->attr('value');
+        $crawler = $client->request('GET', '/system/edit?key=app&name=color&type=s');
+        $systemToken = $crawler->filter('input[name="system[_token]"]')->attr('value');
+
+        $unknown = [
+            ['/registry/edit?user_id=4&key=app&name=color&type=s', 'registry', $registryToken],
+            ['/registry/edit?user_id=3&key=ap&name=color&type=s', 'registry', $registryToken],
+            ['/registry/edit?user_id=3&key=app&name=colour&type=s', 'registry', $registryToken],
+            ['/registry/edit?user_id=3&key=app&name=color&type=i', 'registry', $registryToken],
+            ['/system/edit?key=ap&name=color&type=s', 'system', $systemToken],
+            ['/system/edit?key=app&name=colour&type=s', 'system', $systemToken],
+            ['/system/edit?key=app&name=color&type=i', 'system', $systemToken],
+        ];
+
+        foreach ($unknown as [$uri, $form, $token]) {
+            $client->request('GET', $uri);
+            $this->assertSame(404, $client->getResponse()->getStatusCode(), 'GET '.$uri);
+
+            $client->request('POST', $uri, [$form => ['value' => '5', '_token' => $token]]);
+            $this->assertSame(404, $client->getResponse()->getStatusCode(), 'POST '.$uri);
+        }
+
+        $this->assertCount(1, $registry->registryAll());
+        $this->assertSame('blue', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+        $this->assertCount(1, $registry->systemAll());
+        $this->assertSame('blue', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+    }
 }
