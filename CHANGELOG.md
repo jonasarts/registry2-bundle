@@ -65,6 +65,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   500; it is now a form error. The controllers receive
   `registry.globals.delimiter` (new optional constructor argument `$delimiter`)
   and pass it to the form types (new option `name_delimiters`).
+- CRUD UI: the value was not checked against the type, so e.g. `abc` was saved
+  as an integer and read back as `0`. The forms now accept only values the
+  registry reads back as their type: an integer literal (`i`), a number (`f`),
+  `1`, `0` or empty (`b`), a unix timestamp or a `strtotime()` string (`d`,
+  `t`), a JSON array or object (`a`); strings are unchanged.
 
 ### Deprecated
 

@@ -37,6 +37,8 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
  */
 class RegistryType extends AbstractType
 {
+    use TypedValueValidation;
+
     /**
      * @param array{mode: 'new'|'edit'|null, name_delimiters: list<non-empty-string>} $options
      */
@@ -114,6 +116,8 @@ class RegistryType extends AbstractType
                 'empty_data' => '',
                 'required' => false,
             ]);
+
+        $this->addTypedValueValidation($builder);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

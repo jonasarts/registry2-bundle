@@ -422,4 +422,119 @@ final class CrudUiTest extends BundleKernelTestCase
             $this->assertResponseIsSuccessful();
         }
     }
+
+    /**
+     * Valid and invalid form values per type, following how AbstractRegistry
+     * decodes a stored string: (int) for i, (float) for f, (bool) for b, a unix
+     * timestamp or strtotime() for d/t, json_decode() for a.
+     *
+     * @return array<string, array{list<string>, list<string>}> type value => [valid, invalid]
+     */
+    private function typedValues(): array
+    {
+        return [
+            RegistryKeyType::INTEGER->value => [['0', '-5', '42', '+7', (string) \PHP_INT_MAX], ['', 'abc', '1.5', '1e3', '99999999999999999999']],
+            RegistryKeyType::FLOAT->value => [['0', '1.5', '-2', '1e3'], ['', 'abc', '1,5']],
+            RegistryKeyType::BOOLEAN->value => [['', '0', '1'], ['true', 'false', 'yes', '2']],
+            RegistryKeyType::DATE->value => [['2026-11-29', 'tomorrow', '1764374400'], ['', 'not a date', '2026-13-45']],
+            RegistryKeyType::TIME->value => [['12:30:00', '1764374400'], ['', '25:99', 'abc']],
+            RegistryKeyType::ARRAY->value => [['[]', '{}', '[1,2]', '{"a":1}'], ['', 'abc', '5', '"x"', 'null', '{']],
+            RegistryKeyType::STRING->value => [['', 'anything', '{'], []],
+        ];
+    }
+
+    /**
+     * A value that the registry cannot read back as its type is a form error
+     * (422, nothing written); a valid one is saved. Swept over every type, for
+     * registry and system keys.
+     */
+    public function testNewValidatesTheValueAgainstTheType(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+
+        foreach ($this->typedValues() as $typeValue => [$valid, $invalid]) {
+            $type = RegistryKeyType::from($typeValue);
+            foreach ([...array_map(static fn (string $v): array => [$v, true], $valid), ...array_map(static fn (string $v): array => [$v, false], $invalid)] as [$value, $isValid]) {
+                $context = sprintf('type %s, value "%s"', $typeValue, $value);
+
+                $crawler = $client->request('GET', '/registry/new');
+                $client->submit($crawler->selectButton('Save')->form([
+                    'registry[user_id]' => '3',
+                    'registry[key]' => 'app',
+                    'registry[name]' => 'n',
+                    'registry[type]' => $typeValue,
+                    'registry[value]' => $value,
+                ]));
+                $this->assertSame($isValid ? 302 : 422, $client->getResponse()->getStatusCode(), 'registry: '.$context);
+                $this->assertSame($isValid, $registry->registryExists(3, 'app', 'n', $type), 'registry: '.$context);
+                if (!$isValid) {
+                    $this->assertStringContainsString('The value is not a valid', (string) $client->getResponse()->getContent(), 'registry: '.$context);
+                }
+
+                $crawler = $client->request('GET', '/system/new');
+                $client->submit($crawler->selectButton('Save')->form([
+                    'system[key]' => 'app',
+                    'system[name]' => 'n',
+                    'system[type]' => $typeValue,
+                    'system[value]' => $value,
+                ]));
+                $this->assertSame($isValid ? 302 : 422, $client->getResponse()->getStatusCode(), 'system: '.$context);
+                $this->assertSame($isValid, $registry->systemExists('app', 'n', $type), 'system: '.$context);
+                if (!$isValid) {
+                    $this->assertStringContainsString('The value is not a valid', (string) $client->getResponse()->getContent(), 'system: '.$context);
+                }
+
+                $registry->registryDelete(3, 'app', 'n', $type);
+                $registry->systemDelete('app', 'n', $type);
+            }
+        }
+    }
+
+    /**
+     * Edit validates against the key's type (from the URL) as well, and the
+     * value the edit form pre-fills passes that validation for every type.
+     */
+    public function testEditValidatesTheValueAgainstTheType(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+
+        $stored = [
+            RegistryKeyType::INTEGER->value => -5,
+            RegistryKeyType::FLOAT->value => 1.5,
+            RegistryKeyType::BOOLEAN->value => false,
+            RegistryKeyType::DATE->value => '2026-11-29',
+            RegistryKeyType::TIME->value => '12:30:00',
+            RegistryKeyType::ARRAY->value => ['a' => 1],
+            RegistryKeyType::STRING->value => 'blue',
+        ];
+
+        foreach ($this->typedValues() as $typeValue => [, $invalid]) {
+            $type = RegistryKeyType::from($typeValue);
+            $registry->registryWrite(3, 'app', 'n', $type, $stored[$typeValue]);
+            $registry->systemWrite('app', 'n', $type, $stored[$typeValue]);
+            $before = [$registry->registryRead(3, 'app', 'n', $type), $registry->systemRead('app', 'n', $type)];
+
+            foreach ([
+                ['/registry/edit?user_id=3&key=app&name=n&type='.$typeValue, 'registry', '/registry/'],
+                ['/system/edit?key=app&name=n&type='.$typeValue, 'system', '/system/'],
+            ] as [$uri, $form, $index]) {
+                foreach ($invalid as $value) {
+                    $crawler = $client->request('GET', $uri);
+                    $client->submit($crawler->selectButton('Save')->form(), [$form.'[value]' => $value]);
+                    $this->assertResponseStatusCodeSame(422, sprintf('%s, value "%s"', $uri, $value));
+                }
+
+                // the pre-filled value round-trips unchanged
+                $crawler = $client->request('GET', $uri);
+                $client->submit($crawler->selectButton('Save')->form());
+                $this->assertResponseRedirects($index, null, $uri);
+            }
+
+            $this->assertEquals($before, [$registry->registryRead(3, 'app', 'n', $type), $registry->systemRead('app', 'n', $type)], $typeValue);
+            $registry->registryDelete(3, 'app', 'n', $type);
+            $registry->systemDelete('app', 'n', $type);
+        }
+    }
 }

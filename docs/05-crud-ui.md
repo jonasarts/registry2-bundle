@@ -49,8 +49,19 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
 - The user id is required and must be `>= 0`.
 - A name must not contain `:` or the configured `registry.globals.delimiter`
   (see [configuration](02-configuration.md#names-and-the-delimiter)); a key may.
-- An empty value is stored as an empty string (this is also how boolean `false`
-  is stored).
+- The value must match the type, i.e. read back as that type:
+
+  | Type | Accepted values |
+  |------|-----------------|
+  | Integer (`i`) | an integer literal in the 64-bit range (`42`, `-5`; not `1.5` or `1e3`) |
+  | Float (`f`) | any number (`1.5`, `-2`, `1e3`) |
+  | Boolean (`b`) | `1` (true), `0` or empty (false) |
+  | Date/Time (`d`, `t`) | a unix timestamp or anything `strtotime()` understands (`2026-11-29`, `12:30:00`) |
+  | Array (`a`) | a JSON array or object (`[1, 2]`, `{"a": 1}`) |
+  | String (`s`) | anything, including empty |
+
+  An empty value is stored as an empty string (this is also how boolean
+  `false` is stored).
 
 Invalid submissions re-render the form with the errors (HTTP 422); nothing is
 written.
