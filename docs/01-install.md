@@ -41,7 +41,7 @@ see [the CRUD UI guide](05-crud-ui.md):
 ```yaml
 # config/routes/registry.yaml  (only when registry.ui.enabled is true)
 registry_bundle:
-    resource: '@RegistryBundle/Controller/'
+    resource: '@RegistryBundle/src/Controller/'
     type: attribute
 ```
 

@@ -18,9 +18,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   versioned pre-commit hook; PHPUnit fails on warnings, deprecations and risky
   tests; lowest-dependency jobs run on PHP 8.3 (unit and integration);
   GitHub Actions and CI tools are pinned; PHPStan uses phpstan/phpstan-doctrine.
+- Tests: a test kernel (FrameworkBundle, DoctrineBundle on in-memory SQLite,
+  Twig, Security) now covers the bundle wiring for both engines and the CRUD UI
+  end to end (authentication, role check, create/edit/delete, CSRF, 404/405).
 
 ### Fixed
 
+- CRUD UI: adding a key failed with HTTP 500 ("Expected argument of type
+  RegistryKeyType, string given at property path type") since 8.0.0: the type
+  field was a `ChoiceType` with string values. It is now an `EnumType`; the
+  submitted values and labels are unchanged.
+- CRUD UI: saving an edited key failed with HTTP 500 ("Typed property ...::$type
+  must not be accessed before initialization"): the type field is disabled in
+  edit mode and therefore not submitted. The edit action now takes the key's
+  identity from the validated query parameters on GET and POST.
+- Docs: the route import for the optional CRUD UI pointed to
+  `@RegistryBundle/Controller/`, which does not exist since 8.0.0 (the bundle
+  path is the package root) and failed with "Unable to find file". The correct
+  resource is `@RegistryBundle/src/Controller/`.
 - Doctrine engine: deleting a registry or system key failed with older
   doctrine/orm 3.x releases (e.g. 3.0) with "Cannot assign null to property
   RegistryKeyEntity::$id of type int", because Doctrine resets the identifier to

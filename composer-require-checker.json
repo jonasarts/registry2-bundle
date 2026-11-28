@@ -11,7 +11,7 @@
         "Symfony\\Bridge\\Doctrine\\Validator\\Constraints\\UniqueEntity",
         "Symfony\\Bundle\\FrameworkBundle\\Controller\\AbstractController",
         "Symfony\\Component\\Form\\AbstractType",
-        "Symfony\\Component\\Form\\Extension\\Core\\Type\\ChoiceType",
+        "Symfony\\Component\\Form\\Extension\\Core\\Type\\EnumType",
         "Symfony\\Component\\Form\\Extension\\Core\\Type\\IntegerType",
         "Symfony\\Component\\Form\\Extension\\Core\\Type\\TextareaType",
         "Symfony\\Component\\Form\\Extension\\Core\\Type\\TextType",

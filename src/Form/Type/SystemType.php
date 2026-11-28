@@ -16,7 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Form\Type;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use Symfony\Component\Form\AbstractType;
-use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
+use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
@@ -56,16 +56,19 @@ class SystemType extends AbstractType
                 'required' => true,
                 'attr' => $read_only ? ['readonly' => true] : [],
             ])
-            ->add('type', ChoiceType::class, [
-                'choices' => [
-                    'Integer' => RegistryKeyType::INTEGER->value,
-                    'Boolean' => RegistryKeyType::BOOLEAN->value,
-                    'String' => RegistryKeyType::STRING->value,
-                    'Float' => RegistryKeyType::FLOAT->value,
-                    'DateTime' => RegistryKeyType::DATE->value,
-                    'Time' => RegistryKeyType::TIME->value,
-                    'Array' => RegistryKeyType::ARRAY->value,
-                ],
+            // EnumType maps the submitted value ('i', 'b', ...) to RegistryKeyType;
+            // a plain ChoiceType passed the string to setType(RegistryKeyType).
+            ->add('type', EnumType::class, [
+                'class' => RegistryKeyType::class,
+                'choice_label' => static fn (RegistryKeyType $type): string => match ($type) {
+                    RegistryKeyType::INTEGER => 'Integer',
+                    RegistryKeyType::BOOLEAN => 'Boolean',
+                    RegistryKeyType::STRING => 'String',
+                    RegistryKeyType::FLOAT => 'Float',
+                    RegistryKeyType::DATE => 'DateTime',
+                    RegistryKeyType::TIME => 'Time',
+                    RegistryKeyType::ARRAY => 'Array',
+                },
                 'required' => true,
                 'disabled' => $read_only,
             ])

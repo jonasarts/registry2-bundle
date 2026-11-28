@@ -25,7 +25,7 @@ Import the controller routes **only when the UI is enabled**:
 ```yaml
 # config/routes/registry.yaml
 registry_bundle:
-    resource: '@RegistryBundle/Controller/'
+    resource: '@RegistryBundle/src/Controller/'
     type: attribute
 ```
 

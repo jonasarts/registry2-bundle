@@ -99,19 +99,23 @@ class SystemController extends AbstractController
 
         $entity = new SysKey();
 
+        // The key is identified by validated discrete parameters on GET and on
+        // POST (the form posts back to the same URL). The type field is
+        // disabled in edit mode, so a POST does not carry it.
+        $key = (string) $request->query->get('key', '');
+        $name = (string) $request->query->get('name', '');
+        $type = RegistryKeyType::tryFrom((string) $request->query->get('type', ''));
+
+        if ('' === $key || '' === $name || !$type instanceof RegistryKeyType) {
+            throw $this->createNotFoundException('Invalid system key reference');
+        }
+
+        $entity->setKey($key);
+        $entity->setName($name);
+        $entity->setType($type);
+
         if (!$request->isMethod('POST')) {
-            // GET: prefill the form from validated discrete parameters
-            $key = (string) $request->query->get('key', '');
-            $name = (string) $request->query->get('name', '');
-            $type = RegistryKeyType::tryFrom((string) $request->query->get('type', ''));
-
-            if ('' === $key || '' === $name || !$type instanceof RegistryKeyType) {
-                throw $this->createNotFoundException('Invalid system key reference');
-            }
-
-            $entity->setKey($key);
-            $entity->setName($name);
-            $entity->setType($type);
+            // GET: prefill the current value
             $entity->setValue($this->valueToString($type, $this->registry->systemRead($key, $name, $type)));
         }
 
