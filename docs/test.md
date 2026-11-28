@@ -73,7 +73,10 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
 
 - `AbstractRegistryTest` — shared key/value behaviour across engines.
 - `DoctrineRegistryEngineTest` / `RedisRegistryEngineTest` — the two engine
-  implementations against mocked backends.
+  implementations against mocked backends. `RedisRegistryEngineTest` also
+  sweeps delimiters (single/multi-character, prefixes containing them), names
+  and keys containing the delimiter, and unparsable entries through the
+  listings, delete and write (against the in-memory fake client).
 - `EntityTest` / `EditableValueTest` — entity and value-object behaviour.
 - `RegistryExtensionTest` — the DI layer (`configure()` + `loadExtension()`):
   default and overridden configuration, engine selection and the
@@ -93,7 +96,8 @@ vendor/bin/phpunit --testsuite unit
 
 `BundleWiringTest` and `CrudUiTest` boot `tests/TestKernel.php`
 (FrameworkBundle, DoctrineBundle on in-memory SQLite; for the UI also Twig and
-Security). The kernel is configured per test scenario (engine, UI on/off) and
+Security). The kernel is configured per test scenario (engine, UI on/off,
+`globals.delimiter`, form CSRF on/off) and
 keeps its cache in a temp dir unique per checkout, PHP version, dependency set
 and scenario.
 
@@ -103,12 +107,18 @@ and scenario.
   read / delete work through it (incl. `PHP_INT_MAX` user ids), the defaults
   file is the last fallback, the Redis engine uses the configured client
   service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
-  are off by default.
+  are off by default; both engines reject `:` in names and accept it in keys.
 - `CrudUiTest` — `registry.ui.enabled: true` with the documented route import:
   anonymous requests get 401, users without the configured role 403; the admin
   creates, edits and deletes registry and system keys through the forms; delete
-  requires POST (405 otherwise) and a valid CSRF token (403 otherwise); invalid
-  key references are 404.
+  requires POST (405 otherwise) and a valid CSRF token (403 otherwise); new and
+  edit require the form's CSRF token (422 otherwise) and refuse to build when
+  the application disabled form CSRF; invalid and unknown key references are
+  404 (GET and POST); a tampered edit POST writes only the key named in the
+  URL; empty or negative user ids, names containing `:` or the configured
+  delimiter (Doctrine and Redis engine), and values that do not match their
+  type (swept per type, incl. the edit form's pre-filled values) are form
+  errors (422) that write nothing.
 
 ### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 
