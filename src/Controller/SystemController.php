@@ -27,6 +27,9 @@ use Symfony\Component\Routing\Attribute\Route;
  *
  * Access is restricted to the configured admin role; the whole controller is
  * only registered as a service when `registry.ui.enabled` is true.
+ *
+ * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
+ *        Override its routes or templates instead.
  */
 #[Route('/system')]
 class SystemController extends AbstractController

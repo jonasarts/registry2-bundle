@@ -5,6 +5,28 @@ All notable changes to this project are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+
+- Minimum PHP version lowered from 8.4 to 8.3. On PHP 8.3 Composer resolves
+  Symfony 7.x (Symfony 8 requires PHP 8.4). The code base is kept at the PHP 8.3
+  language level (Rector `php83` set, PHPStan `phpVersion: 80300`); the bundle
+  class no longer uses `new Foo()->bar()` without parentheses (a parse error on
+  PHP 8.3). CI covers PHP 8.3 – 8.5.
+- Development: `composer fix` / `composer check` / `composer hooks` and a
+  versioned pre-commit hook; PHPUnit fails on warnings, deprecations and risky
+  tests; lowest-dependency jobs run on PHP 8.3 (unit and integration);
+  GitHub Actions and CI tools are pinned.
+
+### Deprecated
+
+- Extending these classes is deprecated (`@final`, reported by Symfony's
+  `DebugClassLoader`); they become `final` in 9.0: `RegistryController`,
+  `SystemController`, `DoctrineRegistryEngine`, `RedisRegistryEngine`,
+  `RegistryKey`, `SystemKey`, `RegistryType`, `SystemType`, `DoctrineRegistry`,
+  `RedisRegistry`. Type-hint the interfaces instead.
+
 ## [8.1.0] - 2026-11-21
 
 > **WARNING — schema change.** Every application using the Doctrine engine

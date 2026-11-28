@@ -9,7 +9,7 @@ in the Composer dist.
 
 ## Requirements
 
-- PHP 8.4+ (the CI matrix runs 8.4 and 8.5)
+- PHP 8.3+ (the CI matrix runs 8.3, 8.4 and 8.5)
 - Composer 2
 - For the integration suite: a redis server (a `compose.yaml` is provided)
 
@@ -17,6 +17,7 @@ in the Composer dist.
 
 ```bash
 composer install
+composer hooks                  # once per clone: activate .githooks/pre-commit
 docker compose up -d            # redis for the integration suite
 composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
@@ -26,7 +27,11 @@ composer test-integration       # integration suite (needs redis)
 docker compose down
 ```
 
-Apply autofixes with `composer cs` and `composer rector`. Always run
+Apply all autofixes with `composer fix` (Rector, then PHP-CS-Fixer; or
+individually with `composer rector` / `composer cs`), review them with
+`git diff`, and run `composer check` before committing. CI only reports — it
+never pushes fixes back. The pre-commit hook (`.githooks/pre-commit`) blocks
+commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 `composer normalize` after editing `composer.json`.
 
 ## Gold standard (all active bundles)
@@ -35,7 +40,7 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
   - No `version` field (Packagist derives it from the VCS tag).
   - `type: "symfony-bundle"`, `minimum-stability: "stable"`, `prefer-stable: true`,
     `config.sort-packages: true`.
-  - `require`: `php: ">=8.4"`, all `ext-*` explicit, individual `symfony/*`
+  - `require`: `php: ">=8.3"`, all `ext-*` explicit, individual `symfony/*`
     components at `^7.0 || ^8.0` (never `symfony/symfony`).
   - `require-dev`: PHPUnit `^12.0 || ^13.0`, php-cs-fixer `^3.95`,
     phpstan `^2.0`, rector `^2.0`.
@@ -50,12 +55,23 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
     omits the latter).
   - A test kernel (`tests/**`, `extends Kernel`) overrides `getProjectDir()`,
     `getCacheDir()` and `getLogDir()` to paths under
-    `sys_get_temp_dir().'/<bundle-name>'`. Nothing may be written into the bundle
-    root: with the bundle root as project dir, FrameworkBundle's debug-mode dump
-    writes `config/reference.php` into the repo (and the dist) whenever a
-    `config/` directory exists.
+    `sys_get_temp_dir().'/<bundle-name>/<key>'`, where `<key>` hashes the checkout
+    path, `PHP_VERSION` and the mtime of `vendor/composer/installed.json`.
+    Nothing may be written into the bundle root: with the bundle root as project
+    dir, FrameworkBundle's debug-mode dump writes `config/reference.php` into the
+    repo (and the dist) whenever a `config/` directory exists. A shared temp dir
+    would let one checkout load a container compiled by another (other PHP or
+    Symfony version) and fail with missing classes.
+  - `phpunit.dist.xml` sets `failOnWarning`, `failOnDeprecation` and
+    `failOnRisky`.
+  - Where a bundle promises public services, an integration test checks them
+    against the real container (`self::$kernel->getContainer()`), not the test
+    container (which also exposes private services).
 - **Scripts**: `cs`, `cs-check`, `rector`, `rector-check`, `phpstan`,
-  `test` (= `phpunit --testsuite unit`), and `test-integration` where applicable.
+  `test` (= `phpunit --testsuite unit`), and `test-integration` where applicable;
+  plus `fix` (Rector, then PHP-CS-Fixer), `check` (all local gates, report only)
+  and `hooks` (`git config core.hooksPath .githooks`) with `scripts-descriptions`,
+  and a versioned, executable `.githooks/pre-commit` (POSIX sh, report only).
 - **Docs**: `docs/index.md`, `01-install.md`, `02-configuration.md` (only where the
   bundle has configuration) → otherwise `02-basic-usage.md`, further `NN-*.md`
   topics as needed, and `docs/test.md`. The changelog is the root `CHANGELOG.md`
@@ -63,9 +79,12 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
   Numbered doc sequences are contiguous (no gaps).
 - **Class finality**: new classes are `final` (DTOs / value objects `final
   readonly`), except abstract bases, documented extension points and Doctrine
-  entities. Existing non-final public classes get `@final` in a minor and become
-  `final` in the next major; a service gets an interface + service alias first so
-  it stays mockable. Rector's `FinalizeClassesWithoutChildrenRector` stays off.
+  entities (and the bundle class). Existing non-final public classes get `@final`
+  in a minor and become `final` in the next major; a service gets an interface +
+  service alias first so it stays mockable. Rector's
+  `FinalizeClassesWithoutChildrenRector` stays off. A test sweeps `src/` and
+  fails on a concrete class that is neither final, `@final` nor a listed
+  exception.
 - **Dist hygiene**: `tests/`, `docs/`, CI configs, tooling configs,
   `CONTRIBUTING.md`, `CLAUDE.md` and the dev tooling are kept out of the Composer
   dist via `.gitattributes export-ignore`. `composer.lock` is git-ignored
@@ -79,8 +98,12 @@ Apply autofixes with `composer cs` and `composer rector`. Always run
 - `cs-check`, `rector-check`, `phpstan`
 - `composer-require-checker` and `composer-unused`
 - `composer audit` (fails on known CVEs)
-- unit tests on a PHP 8.4/8.5 × highest/lowest dependency matrix
-- the integration suite against a live redis service
+- the unit and integration suites (the latter with live redis, MariaDB,
+  PostgreSQL) on PHP 8.3/8.4/8.5 with highest and on PHP 8.3 with lowest
+  dependencies; lowest deps (Symfony 7.0, old contracts) predate PHP 8.4 and
+  raise deprecations inside `vendor/` there, which the strict PHPUnit config
+  rightly fails on. A suite that loads no Symfony code (e.g. a pure unit suite)
+  may also run lowest deps on 8.4/8.5
 
 GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
 the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)

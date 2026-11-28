@@ -12,7 +12,7 @@ dependency on a specific one.
 [![License](https://poser.pugx.org/jonasarts/registry2-bundle/license)](https://packagist.org/packages/jonasarts/registry2-bundle)
 [![CI](https://github.com/jonasarts/registry2-bundle/actions/workflows/ci.yml/badge.svg)](https://github.com/jonasarts/registry2-bundle/actions/workflows/ci.yml)
 
-Requires PHP 8.4 and Symfony `^7.0 || ^8.0`.
+Requires PHP 8.3+ and Symfony `^7.0 || ^8.0`.
 
 Installation
 ------------

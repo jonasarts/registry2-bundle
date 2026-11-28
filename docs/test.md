@@ -7,7 +7,7 @@ other jonasarts bundles.
 
 ## Requirements
 
-- PHP 8.4+
+- PHP 8.3+
 - Composer
 - For the **integration** suite only: the `redis` PHP extension (phpredis) and a
   reachable redis server (a ready-to-use `compose.yaml` is provided, see below),
@@ -36,20 +36,35 @@ This pulls in PHPUnit, PHPStan, Rector and PHP-CS-Fixer (see `require-dev`).
 | `composer cs` | PHP-CS-Fixer – apply fixes |
 | `composer rector-check` | Rector dry-run (report only) |
 | `composer rector` | Rector – apply changes |
+| `composer fix` | Rector, then PHP-CS-Fixer – apply all cleanups |
+| `composer check` | All local gates, report only (validate, normalize, cs, rector, phpstan, both suites, audit) |
+| `composer hooks` | Activate the repository's git hooks (`.githooks/`) |
 
-A full local check before tagging:
+CI only *reports* (dry-runs); it never pushes fixes back. Cleanups are applied
+and reviewed locally:
 
 ```bash
-composer cs-check
-composer rector-check
-composer phpstan
-composer test
-composer test-integration
+composer fix      # Rector + PHP-CS-Fixer
+git diff          # review the cleanups
+composer check    # full local check before committing / tagging
 ```
+
+`composer-require-checker check --config-file=composer-require-checker.json` and
+`composer-unused` are global tools and are run separately (CI runs them too).
+
+### Pre-commit hook
+
+`.githooks/pre-commit` runs `cs-check`, `rector-check` and `phpstan` when a
+commit touches PHP files, `composer.json` or `phpstan.dist.neon`, and aborts the
+commit if anything needs cleaning. It never changes files itself: run
+`composer fix`, review with `git diff`, stage and commit again. Activate it once
+per clone with `composer hooks` (`git config core.hooksPath .githooks`). The
+checks run against the working tree, not only the staged content.
 
 ## Test suites
 
-The suites are defined in `phpunit.dist.xml`.
+The suites are defined in `phpunit.dist.xml`, which fails on warnings,
+deprecations and risky tests.
 
 ### unit — `tests/`
 
@@ -63,6 +78,8 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
 - `RegistryExtensionTest` — the DI layer (`configure()` + `loadExtension()`):
   default and overridden configuration, engine selection and the
   `RegistryInterface` binding.
+- `FinalityConventionTest` — every concrete class in `src/` is final, marked
+  `@final` or a listed exception (Doctrine entities, the bundle class).
 
 Run only the unit suite:
 
@@ -123,10 +140,12 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the whole chain on a PHP 8.4 matrix: the unit
-and integration suites (the latter with live redis, MariaDB 11 and PostgreSQL 17
-services; the Doctrine test runs once per database), PHPStan,
-`composer rector-check` and `composer cs-check`. A green pipeline is the release
-gate.
+`.github/workflows/ci.yml` runs the unit suite and the integration suite (live
+redis, MariaDB 11 and PostgreSQL 17 services; the Doctrine test runs once per
+database) on PHP 8.3 – 8.5 with highest and on 8.3 with lowest dependencies
+(Symfony 7.0 raises deprecations inside `vendor/` on 8.4+). The quality gates
+(PHPStan, `composer rector-check`, `composer cs-check`, …) run on PHP 8.4; the
+PHP 8.3 language level is enforced by Rector's `php83` set and PHPStan's
+`phpVersion: 80300`. A green pipeline is the release gate.
 
 [Return to the index.](index.md)

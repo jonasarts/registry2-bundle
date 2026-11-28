@@ -27,7 +27,7 @@ class RegistryExtensionTest extends TestCase
         // test container works across the whole supported Symfony range.
         $container->setParameter('kernel.environment', 'test');
         $container->setParameter('kernel.build_dir', sys_get_temp_dir());
-        new RegistryBundle()->getContainerExtension()->load([$config], $container);
+        (new RegistryBundle())->getContainerExtension()->load([$config], $container);
 
         return $container;
     }

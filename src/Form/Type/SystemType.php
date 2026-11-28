@@ -26,6 +26,9 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 
 /**
  * Symfony Form.
+ *
+ * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
+ *        Use a form type extension instead.
  */
 class SystemType extends AbstractType
 {

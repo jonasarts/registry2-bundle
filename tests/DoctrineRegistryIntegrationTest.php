@@ -53,7 +53,7 @@ class DoctrineRegistryIntegrationTest extends TestCase
             $this->markTestSkipped('REGISTRY_DATABASE_URL not set');
         }
 
-        $params = new DsnParser(['pdo-mysql' => 'pdo_mysql', 'pdo-pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql'])->parse($url);
+        $params = (new DsnParser(['pdo-mysql' => 'pdo_mysql', 'pdo-pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql']))->parse($url);
 
         $config = ORMSetup::createAttributeMetadataConfig([__DIR__.'/../src/Entity'], true);
         $config->enableNativeLazyObjects(true);
@@ -96,7 +96,7 @@ class DoctrineRegistryIntegrationTest extends TestCase
             $this->em->getClassMetadata(RegistryKeyEntity::class),
             $this->em->getClassMetadata(SystemKeyEntity::class),
         ];
-        $this->assertSame([], new SchemaTool($this->em)->getUpdateSchemaSql($classes));
+        $this->assertSame([], (new SchemaTool($this->em))->getUpdateSchemaSql($classes));
     }
 
     /**

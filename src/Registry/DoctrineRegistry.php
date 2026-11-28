@@ -20,6 +20,9 @@ use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
  * DoctrineRegistry.
  *
  * Implementation of AbstractRegistry using doctrine for persistence.
+ *
+ * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
+ *        Type-hint and mock DoctrineRegistryInterface (or RegistryInterface) instead.
  */
 class DoctrineRegistry extends AbstractRegistry implements DoctrineRegistryInterface
 {

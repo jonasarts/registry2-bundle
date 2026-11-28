@@ -483,7 +483,7 @@ class DoctrineRegistryEngineTest extends TestCase
     {
         $metadata = new ClassMetadata(RegistryKeyEntity::class);
         $metadata->initializeReflection(new RuntimeReflectionService());
-        new AttributeDriver([])->loadMetadataForClass(RegistryKeyEntity::class, $metadata);
+        (new AttributeDriver([]))->loadMetadataForClass(RegistryKeyEntity::class, $metadata);
 
         // 'integer' is 32 bit on MariaDB/PostgreSQL and rejects/clamps ids >= 2^31
         $this->assertSame('bigint', $metadata->getTypeOfField('user_id'));

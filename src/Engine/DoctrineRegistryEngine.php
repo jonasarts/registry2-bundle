@@ -22,6 +22,9 @@ use JsonException;
 
 /**
  * DoctrineRegistryEngine.
+ *
+ * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
+ *        Type-hint and mock RegistryEngineInterface instead.
  */
 class DoctrineRegistryEngine implements RegistryEngineInterface
 {

@@ -56,10 +56,29 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   next major. Give a service an interface (and a service alias) before it becomes
   final, so users can still mock it. Never enable Rector's
   `FinalizeClassesWithoutChildrenRector`: it finalizes public API without a
-  deprecation period.
+  deprecation period. The bundle class is exempt too. Guard it with a test that
+  sweeps `src/` (see `tests/FinalityConventionTest.php`).
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
-  debug dump `config/reference.php`) is written into the bundle root.
+  debug dump `config/reference.php`) is written into the bundle root. The path is
+  unique per checkout, PHP version and dependency set
+  (`sys_get_temp_dir().'/<bundle>/'.hash('xxh128', root|PHP_VERSION|mtime(installed.json))`),
+  so no checkout loads a container compiled by another.
+- `phpunit.dist.xml` fails on warnings, deprecations and risky tests. Never relax
+  that (e.g. `ignoreIndirectDeprecations` also hid deprecations of the bundle's
+  own API); instead run lowest-deps jobs only where the old dependencies are
+  deprecation-free (PHP 8.3).
+- CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
+  lowest dependencies. A suite that loads no Symfony code may also run lowest
+  deps on 8.4/8.5 (Symfony 7.0 raises vendor deprecations there).
+- Where a bundle promises public services, test them against the real container
+  (`self::$kernel->getContainer()`), not `self::getContainer()`.
+- Local workflow: Composer scripts `fix` (Rector, then PHP-CS-Fixer), `check`
+  (all local gates, report only) and `hooks` (`git config core.hooksPath
+  .githooks`), plus a versioned, executable `.githooks/pre-commit` (POSIX sh) that
+  runs cs-check, rector-check and phpstan for staged PHP / composer.json /
+  phpstan.dist.neon changes, never modifies files, and aborts with
+  "composer fix → git diff → commit again". `.githooks` is export-ignored.
 - `composer-require-checker.json` whitelists the optional CRUD-UI / Doctrine
   symbols (provided by `suggest` + `require-dev`). Extend it only for genuinely
   optional integrations.

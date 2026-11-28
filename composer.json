@@ -18,7 +18,7 @@
     ],
     "homepage": "https://github.com/jonasarts/registry2-bundle",
     "require": {
-        "php": ">=8.4",
+        "php": ">=8.3",
         "symfony/config": "^7.0 || ^8.0",
         "symfony/dependency-injection": "^7.0 || ^8.0",
         "symfony/http-kernel": "^7.0 || ^8.0",
@@ -68,12 +68,32 @@
         "sort-packages": true
     },
     "scripts": {
+        "check": [
+            "@composer validate --strict",
+            "@composer normalize --dry-run",
+            "@cs-check",
+            "@rector-check",
+            "@phpstan",
+            "@test",
+            "@test-integration",
+            "@composer audit"
+        ],
         "cs": "php-cs-fixer fix",
         "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "fix": [
+            "@rector",
+            "@cs"
+        ],
+        "hooks": "git config core.hooksPath .githooks",
         "phpstan": "phpstan analyse",
         "rector": "rector process",
         "rector-check": "rector process --dry-run",
         "test": "phpunit --testsuite unit",
         "test-integration": "phpunit --testsuite integration"
+    },
+    "scripts-descriptions": {
+        "check": "Run all local gates (report only): validate, normalize, cs, rector, phpstan, tests, audit.",
+        "fix": "Apply Rector, then PHP-CS-Fixer (review the result with git diff).",
+        "hooks": "Activate the repository's git hooks (.githooks/pre-commit)."
     }
 }

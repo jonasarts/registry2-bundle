@@ -3,6 +3,9 @@
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
          bootstrap="vendor/autoload.php"
          colors="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnRisky="true"
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
     <testsuites>
@@ -14,6 +17,7 @@
             <file>tests/EntityTest.php</file>
             <file>tests/EditableValueTest.php</file>
             <file>tests/RegistryExtensionTest.php</file>
+            <file>tests/FinalityConventionTest.php</file>
         </testsuite>
         <!-- Integration tests: live Redis / database (REGISTRY_DATABASE_URL); auto-skipped if absent -->
         <testsuite name="integration">
