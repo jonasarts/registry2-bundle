@@ -55,8 +55,20 @@ class DoctrineRegistryIntegrationTest extends TestCase
 
         $params = (new DsnParser(['pdo-mysql' => 'pdo_mysql', 'pdo-pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql']))->parse($url);
 
-        $config = ORMSetup::createAttributeMetadataConfig([__DIR__.'/../src/Entity'], true);
-        $config->enableNativeLazyObjects(true);
+        // Supported range is doctrine/orm ^3.0 (lowest deps run 3.0): older 3.x
+        // only has the previous factory name, and native lazy objects need
+        // PHP 8.4 and a newer ORM; otherwise Doctrine's generated proxies apply.
+        $config = method_exists(ORMSetup::class, 'createAttributeMetadataConfig')
+            ? ORMSetup::createAttributeMetadataConfig([__DIR__.'/../src/Entity'], true)
+            : ORMSetup::createAttributeMetadataConfiguration([__DIR__.'/../src/Entity'], true);
+
+        if (\PHP_VERSION_ID >= 80400 && method_exists($config, 'enableNativeLazyObjects')) {
+            $config->enableNativeLazyObjects(true);
+        } else {
+            // Generated proxies need a directory (the newer factory sets none).
+            $config->setProxyDir(sys_get_temp_dir().'/registry2-bundle-proxies');
+            $config->setProxyNamespace('RegistryBundleTestProxies');
+        }
 
         $connection = DriverManager::getConnection($params, $config);
         try {
