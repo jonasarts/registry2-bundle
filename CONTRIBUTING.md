@@ -97,6 +97,9 @@ bash registry2-bundle/tools/drift-lint.sh
 2. Ensure CI is green (all gates above).
 3. Before tagging a new major, check backward compatibility
    (e.g. `roave/backward-compatibility-check`) and bump SemVer accordingly.
-4. Tag `vX.Y.Z`, push the tag, create the GitHub release; Packagist syncs via webhook.
+4. Create the annotated tag on the release commit and push it; Packagist syncs
+   via webhook. No GitHub release is created — the tag and `CHANGELOG.md` are
+   the release record:
+   `git tag -a vX.Y.Z -m "Release X.Y.Z" <commit> && git push origin vX.Y.Z`
 5. Spot-check the dist: `composer archive` must not contain `tests/`, `docs/`,
    CI/tooling configs, `CONTRIBUTING.md` or `CLAUDE.md`.
