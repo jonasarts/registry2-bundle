@@ -89,6 +89,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   In edit mode the identity fields are now `disabled` (submitted values are
   ignored) and the write uses the validated URL parameters. Same for the system
   edit form.
+- CRUD UI: CSRF protection of the new/edit forms depended on the application's
+  form defaults. Both form types now set `csrf_protection: true` with their own
+  token ids (`registry_key_form`, `system_key_form`), and refuse to build
+  (`LogicException`) when the application disabled CSRF for forms
+  (`framework.form.csrf_protection: false`), instead of accepting POSTs without
+  a token. Form-level errors (such as an invalid CSRF token) are now shown on
+  the new/edit pages.
 
 ## [8.1.0] - 2026-11-21
 

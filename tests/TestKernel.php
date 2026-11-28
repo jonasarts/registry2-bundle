@@ -33,6 +33,8 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  *  - ui: true to enable the CRUD controllers (adds Twig, Security, forms, CSRF
  *    and the attribute routes)
  *  - delimiter: `registry.globals.delimiter` (default ':')
+ *  - form_csrf: false to disable CSRF protection for forms application-wide
+ *    (`framework.form.csrf_protection`; CSRF itself stays on for the UI)
  *
  * `test.registry_consumer` stands in for an application service that gets
  * RegistryInterface through autowiring.
@@ -43,11 +45,11 @@ final class TestKernel extends Kernel
 
     public const string ADMIN_ROLE = 'ROLE_REGISTRY_ADMIN';
 
-    /** @var array{engine: 'doctrine'|'redis', ui: bool, delimiter: string} */
+    /** @var array{engine: 'doctrine'|'redis', ui: bool, delimiter: string, form_csrf: bool} */
     private readonly array $scenario;
 
     /**
-     * @param array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string} $scenario
+     * @param array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string, form_csrf?: bool} $scenario
      */
     public function __construct(string $environment, bool $debug, array $scenario = [])
     {
@@ -55,6 +57,7 @@ final class TestKernel extends Kernel
             'engine' => $scenario['engine'] ?? 'doctrine',
             'ui' => $scenario['ui'] ?? false,
             'delimiter' => $scenario['delimiter'] ?? ':',
+            'form_csrf' => $scenario['form_csrf'] ?? true,
         ];
 
         parent::__construct($environment, $debug);
@@ -89,7 +92,7 @@ final class TestKernel extends Kernel
             'router' => ['utf8' => true],
             'session' => $ui ? ['storage_factory_id' => 'session.storage.factory.mock_file'] : false,
             'csrf_protection' => $ui,
-            'form' => ['enabled' => $ui],
+            'form' => $ui ? ['enabled' => true, 'csrf_protection' => ['enabled' => $this->scenario['form_csrf']]] : ['enabled' => false],
             'validation' => ['enabled' => true],
         ]);
 
@@ -186,7 +189,8 @@ final class TestKernel extends Kernel
 
         $scenario = $this->scenario['engine']
             .($this->scenario['ui'] ? '-ui' : '')
-            .(':' === $this->scenario['delimiter'] ? '' : '-'.bin2hex($this->scenario['delimiter']));
+            .(':' === $this->scenario['delimiter'] ? '' : '-'.bin2hex($this->scenario['delimiter']))
+            .($this->scenario['form_csrf'] ? '' : '-no-form-csrf');
 
         return sys_get_temp_dir().'/registry2-bundle/'.$key.'/'.$scenario;
     }

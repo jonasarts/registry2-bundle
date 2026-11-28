@@ -16,7 +16,10 @@ registry:
         role: ROLE_REGISTRY_ADMIN          # role required to access the UI
 ```
 
-Requires `symfony/form`, `symfony/twig-bundle` and `symfony/security-csrf`.
+Requires `symfony/form`, `symfony/twig-bundle` and `symfony/security-csrf`,
+with CSRF protection enabled for forms (`framework.csrf_protection` and
+`framework.form.csrf_protection`, both on by default when a session is
+available).
 
 ## Importing the routes
 
@@ -40,6 +43,16 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
 - **Delete is POST + CSRF only.** The `*_delete` routes accept `POST` exclusively
   and validate a CSRF token (`registry_delete` / `system_delete`). The list views
   render a small POST form per row instead of a delete link.
+- **New/edit are CSRF-protected, independent of the application's form
+  defaults.** Both form types set `csrf_protection: true` with their own token
+  ids (`registry_key_form` / `system_key_form`). A POST without a valid token
+  re-renders the form with an error (HTTP 422) and writes nothing. If the
+  application disabled CSRF for forms (`framework.form.csrf_protection: false`),
+  the forms refuse to build (`LogicException`) instead of silently running
+  without protection.
+- **Edit changes the value only.** In edit mode the identity fields (user id,
+  key, name, type) are disabled: they are shown, but submitted values for them
+  are ignored, and the write goes to exactly the key named in the URL.
 - **No raw entity deserialization.** `edit`/`delete` identify a key through
   discrete, validated parameters (`user_id`, `key`, `name`, `type`) rather than a
   client-supplied serialized entity. Unknown/invalid references yield 404.

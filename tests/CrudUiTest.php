@@ -14,7 +14,11 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Tests;
 
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Form\Type\RegistryType;
+use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
+use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
 /**
@@ -44,10 +48,11 @@ final class CrudUiTest extends BundleKernelTestCase
      *                                       (admin has the configured UI role, user only ROLE_USER)
      * @param 'doctrine'|'redis'  $engine
      * @param non-empty-string    $delimiter registry.globals.delimiter
+     * @param bool                $formCsrf  framework.form.csrf_protection
      */
-    private function client(?string $username = 'admin', string $engine = 'doctrine', string $delimiter = ':'): KernelBrowser
+    private function client(?string $username = 'admin', string $engine = 'doctrine', string $delimiter = ':', bool $formCsrf = true): KernelBrowser
     {
-        $client = self::createClient(['scenario' => ['ui' => true, 'engine' => $engine, 'delimiter' => $delimiter]]);
+        $client = self::createClient(['scenario' => ['ui' => true, 'engine' => $engine, 'delimiter' => $delimiter, 'form_csrf' => $formCsrf]]);
         // Keep the kernel (and its in-memory SQLite database or fake redis) across requests.
         $client->disableReboot();
         if ('doctrine' === $engine) {
@@ -536,5 +541,86 @@ final class CrudUiTest extends BundleKernelTestCase
             $registry->registryDelete(3, 'app', 'n', $type);
             $registry->systemDelete('app', 'n', $type);
         }
+    }
+
+    /**
+     * New and edit need the form's CSRF token: a POST without one or with a
+     * forged one re-renders the form (422) and writes nothing.
+     */
+    public function testNewAndEditRequireAValidCsrfToken(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+
+        foreach ([null, '', 'forged'] as $token) {
+            $context = null === $token ? 'without token' : 'with token "'.$token.'"';
+            $requests = [
+                ['/registry/new', ['registry' => ['user_id' => '4', 'key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+                ['/registry/edit?user_id=3&key=app&name=color&type=s', ['registry' => ['value' => 'x']]],
+                ['/system/new', ['system' => ['key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+                ['/system/edit?key=app&name=color&type=s', ['system' => ['value' => 'x']]],
+            ];
+            foreach ($requests as [$uri, $parameters]) {
+                if (null !== $token) {
+                    $parameters[array_key_first($parameters)]['_token'] = $token;
+                }
+
+                $client->request('POST', $uri, $parameters);
+                $this->assertResponseStatusCodeSame(422, $uri.' '.$context);
+                $this->assertStringContainsString('The CSRF token is invalid.', (string) $client->getResponse()->getContent(), $uri.' '.$context);
+            }
+        }
+
+        $this->assertFalse($registry->registryExists(4, 'app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+        $this->assertFalse($registry->systemExists('app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+
+        // The forms use their own token ids, not the form name or the delete ids.
+        $factory = self::getContainer()->get('form.factory');
+        $this->assertInstanceOf(FormFactoryInterface::class, $factory);
+        foreach ([RegistryType::class => 'registry_key_form', SystemType::class => 'system_key_form'] as $type => $tokenId) {
+            foreach (['new', 'edit'] as $mode) {
+                $config = $factory->create($type, null, ['mode' => $mode])->getConfig();
+                $this->assertTrue($config->getOption('csrf_protection'), $type.' '.$mode);
+                $this->assertSame($tokenId, $config->getOption('csrf_token_id'), $type.' '.$mode);
+            }
+        }
+    }
+
+    /**
+     * CSRF protection of new/edit does not depend on the application's form
+     * defaults: with `framework.form.csrf_protection: false` the forms refuse
+     * to work (fail closed) instead of accepting a POST without token.
+     */
+    public function testNewAndEditFailClosedWithoutFormCsrfSupport(): void
+    {
+        $client = $this->client('admin', 'doctrine', ':', false);
+        $client->catchExceptions(false);
+
+        $registry = self::registry();
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+
+        foreach ([
+            ['/registry/new', ['registry' => ['user_id' => '4', 'key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+            ['/registry/edit?user_id=3&key=app&name=color&type=s', ['registry' => ['value' => 'x']]],
+            ['/system/new', ['system' => ['key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+            ['/system/edit?key=app&name=color&type=s', ['system' => ['value' => 'x']]],
+        ] as [$uri, $parameters]) {
+            try {
+                $client->request('POST', $uri, $parameters);
+                $this->fail($uri.' accepted a POST without CSRF protection (HTTP '.$client->getResponse()->getStatusCode().')');
+            } catch (LogicException $e) {
+                $this->assertStringContainsString('CSRF protection for forms', $e->getMessage(), $uri);
+            }
+        }
+
+        $this->assertFalse($registry->registryExists(4, 'app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+        $this->assertFalse($registry->systemExists('app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
     }
 }

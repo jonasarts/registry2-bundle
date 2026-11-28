@@ -15,6 +15,7 @@ namespace jonasarts\Bundle\RegistryBundle\Form\Type;
 
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use LogicException;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\TextareaType;
@@ -37,10 +38,15 @@ class SystemType extends AbstractType
     use TypedValueValidation;
 
     /**
-     * @param array{mode: 'new'|'edit'|null, name_delimiters: list<non-empty-string>} $options
+     * @param array{mode: 'new'|'edit'|null, name_delimiters: list<non-empty-string>, csrf_protection?: bool, csrf_token_manager?: object} $options
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
+        // Fail closed: never render or accept this form without CSRF protection.
+        if (true !== ($options['csrf_protection'] ?? null) || !isset($options['csrf_token_manager'])) {
+            throw new LogicException(sprintf('The registry CRUD UI requires CSRF protection for forms: install symfony/security-csrf and enable framework.csrf_protection and framework.form.csrf_protection (%s).', self::class));
+        }
+
         // In edit mode the identity (key, name, type) comes from the validated
         // URL parameters only: disabled fields are rendered for display but
         // ignore submitted data, so a tampered POST cannot redirect the write
@@ -112,5 +118,15 @@ class SystemType extends AbstractType
             'name_delimiters' => [':'],
         ]);
         $resolver->setAllowedTypes('name_delimiters', 'string[]');
+
+        // CSRF protection must not depend on the application's form defaults.
+        // Without the CSRF form extension (framework.form.csrf_protection:
+        // false) these options do not exist; buildForm() then refuses to build.
+        if ($resolver->isDefined('csrf_protection')) {
+            $resolver->setDefaults([
+                'csrf_protection' => true,
+                'csrf_token_id' => 'system_key_form',
+            ]);
+        }
     }
 }
