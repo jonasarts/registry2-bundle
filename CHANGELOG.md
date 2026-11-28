@@ -41,6 +41,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   RegistryKeyEntity::$id of type int", because Doctrine resets the identifier to
   null after a DELETE. The `id` property is now nullable; `getId()` still returns
   an `int` (0 before the entity is persisted). The database schema is unchanged.
+- CRUD UI: adding a registry key without a user id failed with HTTP 500
+  (`setUserId(int)` got null); the user id is now required and must be `>= 0`
+  (form error). Saving an empty value failed with HTTP 500 ("Typed property
+  ...::$value must not be accessed before initialization"); an empty value is
+  now stored as an empty string (boolean false is stored that way), and the
+  value field is no longer HTML-`required`. Invalid submissions now answer
+  HTTP 422 instead of 200.
 
 ### Deprecated
 

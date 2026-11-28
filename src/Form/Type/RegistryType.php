@@ -24,6 +24,8 @@ use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Constraints\NotNull;
+use Symfony\Component\Validator\Constraints\PositiveOrZero;
 
 /**
  * Symfony Form.
@@ -46,6 +48,17 @@ class RegistryType extends AbstractType
 
         $builder
             ->add('user_id', IntegerType::class, [
+                'constraints' => [
+                    new NotNull(),
+                    new PositiveOrZero(),
+                ],
+                // An empty field submits null; leave the property unset and let
+                // NotNull report it instead of failing in setUserId(int).
+                'setter' => static function (RegistryKey $registryKey, ?int $userId): void {
+                    if (null !== $userId) {
+                        $registryKey->setUserId($userId);
+                    }
+                },
                 'required' => true,
                 'disabled' => $read_only,
             ])
@@ -81,7 +94,12 @@ class RegistryType extends AbstractType
                 'required' => true,
                 'disabled' => $read_only,
             ])
-            ->add('value', TextareaType::class);
+            // An empty textarea is an empty string (also how boolean false is
+            // stored), never null: setValue() only takes a string.
+            ->add('value', TextareaType::class, [
+                'empty_data' => '',
+                'required' => false,
+            ]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

@@ -80,7 +80,8 @@ class RegistryController extends AbstractController
 
         return $this->render('@Registry/Registry/new.html.twig', [
             'entity' => $entity,
-            'form' => $form->createView(),
+            // the form itself (not its view): render() answers 422 when it is invalid
+            'form' => $form,
             'back_url' => $this->generateUrl('registry_index'),
             'base_template' => $this->baseTemplate,
         ]);
@@ -135,7 +136,8 @@ class RegistryController extends AbstractController
 
         return $this->render('@Registry/Registry/edit.html.twig', [
             'entity' => $entity,
-            'form' => $form->createView(),
+            // the form itself (not its view): render() answers 422 when it is invalid
+            'form' => $form,
             'back_url' => $this->generateUrl('registry_index'),
             'base_template' => $this->baseTemplate,
         ]);

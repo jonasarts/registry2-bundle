@@ -218,6 +218,78 @@ final class CrudUiTest extends BundleKernelTestCase
         $this->assertFalse($registry->systemExists('other', 'evil', RegistryKeyType::STRING));
     }
 
+    /**
+     * An empty or negative user id is a form error (re-rendered form, nothing
+     * written), not a 500 from setUserId(int).
+     */
+    public function testNewRejectsAMissingOrNegativeUserId(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+
+        foreach ([
+            '' => 'This value should not be null.',
+            '-1' => 'This value should be either positive or zero.',
+        ] as $userId => $error) {
+            $userId = (string) $userId;
+            $crawler = $client->request('GET', '/registry/new');
+            $client->submit($crawler->selectButton('Save')->form([
+                'registry[user_id]' => $userId,
+                'registry[key]' => 'app',
+                'registry[name]' => 'color',
+                'registry[type]' => RegistryKeyType::STRING->value,
+                'registry[value]' => 'blue',
+            ]));
+            $this->assertResponseStatusCodeSame(422, 'user_id "'.$userId.'"');
+            $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), 'user_id "'.$userId.'"');
+            $this->assertSame([], $registry->registryAll(), 'user_id "'.$userId.'"');
+        }
+    }
+
+    /**
+     * An empty value is a value (an empty string, or boolean false), not a 500
+     * from an uninitialized entity property: on new and on edit, for registry
+     * and system keys.
+     */
+    public function testAnEmptyValueIsStoredAsAnEmptyString(): void
+    {
+        $client = $this->client();
+        $registry = self::registry();
+
+        $crawler = $client->request('GET', '/registry/new');
+        $client->submit($crawler->selectButton('Save')->form([
+            'registry[user_id]' => '3',
+            'registry[key]' => 'app',
+            'registry[name]' => 'color',
+            'registry[type]' => RegistryKeyType::STRING->value,
+            'registry[value]' => '',
+        ]));
+        $this->assertResponseRedirects('/registry/');
+        $this->assertSame('', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+
+        $crawler = $client->request('GET', '/system/new');
+        $client->submit($crawler->selectButton('Save')->form([
+            'system[key]' => 'app',
+            'system[name]' => 'color',
+            'system[type]' => RegistryKeyType::STRING->value,
+            'system[value]' => '',
+        ]));
+        $this->assertResponseRedirects('/system/');
+        $this->assertSame('', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $crawler = $client->request('GET', '/registry/edit?user_id=3&key=app&name=color&type=s');
+        $client->submit($crawler->selectButton('Save')->form(), ['registry[value]' => '']);
+        $this->assertResponseRedirects('/registry/');
+        $this->assertSame('', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+        $crawler = $client->request('GET', '/system/edit?key=app&name=color&type=s');
+        $client->submit($crawler->selectButton('Save')->form(), ['system[value]' => '']);
+        $this->assertResponseRedirects('/system/');
+        $this->assertSame('', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+    }
+
     public function testInvalidKeyReferencesAreNotFound(): void
     {
         $client = $this->client();

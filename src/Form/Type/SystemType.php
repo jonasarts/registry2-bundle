@@ -76,7 +76,12 @@ class SystemType extends AbstractType
                 'required' => true,
                 'disabled' => $read_only,
             ])
-            ->add('value', TextareaType::class);
+            // An empty textarea is an empty string (also how boolean false is
+            // stored), never null: setValue() only takes a string.
+            ->add('value', TextareaType::class, [
+                'empty_data' => '',
+                'required' => false,
+            ]);
     }
 
     public function configureOptions(OptionsResolver $resolver): void

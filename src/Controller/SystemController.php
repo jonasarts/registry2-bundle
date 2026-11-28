@@ -80,7 +80,8 @@ class SystemController extends AbstractController
 
         return $this->render('@Registry/System/new.html.twig', [
             'entity' => $entity,
-            'form' => $form->createView(),
+            // the form itself (not its view): render() answers 422 when it is invalid
+            'form' => $form,
             'back_url' => $this->generateUrl('system_index'),
             'base_template' => $this->baseTemplate,
         ]);
@@ -133,7 +134,8 @@ class SystemController extends AbstractController
 
         return $this->render('@Registry/System/edit.html.twig', [
             'entity' => $entity,
-            'form' => $form->createView(),
+            // the form itself (not its view): render() answers 422 when it is invalid
+            'form' => $form,
             'back_url' => $this->generateUrl('system_index'),
             'base_template' => $this->baseTemplate,
         ]);
