@@ -147,6 +147,7 @@ class RegistryBundle extends AbstractBundle
             $definition->setArgument('$registry', new Reference(RegistryInterface::class));
             $definition->setArgument('$baseTemplate', $baseTemplate);
             $definition->setArgument('$adminRole', $adminRole);
+            $definition->setArgument('$delimiter', '%registry.globals.delimiter%');
 
             $container->setDefinition($controllerClass, $definition);
         }

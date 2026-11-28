@@ -32,6 +32,7 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  *    (an in-memory fake client registered as `test.redis_client`)
  *  - ui: true to enable the CRUD controllers (adds Twig, Security, forms, CSRF
  *    and the attribute routes)
+ *  - delimiter: `registry.globals.delimiter` (default ':')
  *
  * `test.registry_consumer` stands in for an application service that gets
  * RegistryInterface through autowiring.
@@ -42,17 +43,18 @@ final class TestKernel extends Kernel
 
     public const string ADMIN_ROLE = 'ROLE_REGISTRY_ADMIN';
 
-    /** @var array{engine: 'doctrine'|'redis', ui: bool} */
+    /** @var array{engine: 'doctrine'|'redis', ui: bool, delimiter: string} */
     private readonly array $scenario;
 
     /**
-     * @param array{engine?: 'doctrine'|'redis', ui?: bool} $scenario
+     * @param array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string} $scenario
      */
     public function __construct(string $environment, bool $debug, array $scenario = [])
     {
         $this->scenario = [
             'engine' => $scenario['engine'] ?? 'doctrine',
             'ui' => $scenario['ui'] ?? false,
+            'delimiter' => $scenario['delimiter'] ?? ':',
         ];
 
         parent::__construct($environment, $debug);
@@ -113,7 +115,10 @@ final class TestKernel extends Kernel
 
         $container->extension('registry', [
             'engine' => $this->scenario['engine'],
-            'globals' => ['default_values' => __DIR__.'/fixtures/registry_defaults.yaml'],
+            'globals' => [
+                'default_values' => __DIR__.'/fixtures/registry_defaults.yaml',
+                'delimiter' => $this->scenario['delimiter'],
+            ],
             'redis' => ['client_service' => 'test.redis_client'],
             'ui' => [
                 'enabled' => $ui,
@@ -179,6 +184,10 @@ final class TestKernel extends Kernel
         $installed = $root.'/vendor/composer/installed.json';
         $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
 
-        return sys_get_temp_dir().'/registry2-bundle/'.$key.'/'.$this->scenario['engine'].($this->scenario['ui'] ? '-ui' : '');
+        $scenario = $this->scenario['engine']
+            .($this->scenario['ui'] ? '-ui' : '')
+            .(':' === $this->scenario['delimiter'] ? '' : '-'.bin2hex($this->scenario['delimiter']));
+
+        return sys_get_temp_dir().'/registry2-bundle/'.$key.'/'.$scenario;
     }
 }

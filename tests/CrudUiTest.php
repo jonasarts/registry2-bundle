@@ -40,15 +40,19 @@ final class CrudUiTest extends BundleKernelTestCase
     ];
 
     /**
-     * @param 'admin'|'user'|null $username a user of TestKernel's in-memory provider
-     *                                      (admin has the configured UI role, user only ROLE_USER)
+     * @param 'admin'|'user'|null $username  a user of TestKernel's in-memory provider
+     *                                       (admin has the configured UI role, user only ROLE_USER)
+     * @param 'doctrine'|'redis'  $engine
+     * @param non-empty-string    $delimiter registry.globals.delimiter
      */
-    private function client(?string $username = 'admin'): KernelBrowser
+    private function client(?string $username = 'admin', string $engine = 'doctrine', string $delimiter = ':'): KernelBrowser
     {
-        $client = self::createClient(['scenario' => ['ui' => true]]);
-        // Keep the kernel (and its in-memory SQLite database) across requests.
+        $client = self::createClient(['scenario' => ['ui' => true, 'engine' => $engine, 'delimiter' => $delimiter]]);
+        // Keep the kernel (and its in-memory SQLite database or fake redis) across requests.
         $client->disableReboot();
-        self::createSchema();
+        if ('doctrine' === $engine) {
+            self::createSchema();
+        }
 
         if (null !== $username) {
             // The firewall reloads the user from the provider on every request,
@@ -345,5 +349,77 @@ final class CrudUiTest extends BundleKernelTestCase
         $this->assertSame('blue', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
         $this->assertCount(1, $registry->systemAll());
         $this->assertSame('blue', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+    }
+
+    /**
+     * A name containing ':' (the registry's own delimiter) or the configured
+     * delimiter is a form error on new, for registry and system keys, with
+     * both engines; nothing is written. A key may contain the delimiter.
+     */
+    public function testNewRejectsANameContainingADelimiter(): void
+    {
+        foreach ([['doctrine', ':'], ['redis', ':'], ['redis', '|'], ['redis', '::']] as [$engine, $delimiter]) {
+            self::ensureKernelShutdown();
+            $client = $this->client('admin', $engine, $delimiter);
+            $registry = self::registry();
+
+            $names = array_values(array_unique(['a:b', ':', 'a'.$delimiter.'b', $delimiter.'s', 'a'.$delimiter]));
+            foreach ($names as $name) {
+                $context = sprintf('engine %s, delimiter "%s", name "%s"', $engine, $delimiter, $name);
+                $error = sprintf('The name must not contain &quot;%s&quot;.', str_contains($name, ':') ? ':' : $delimiter);
+
+                $crawler = $client->request('GET', '/registry/new');
+                $client->submit($crawler->selectButton('Save')->form([
+                    'registry[user_id]' => '3',
+                    'registry[key]' => 'app',
+                    'registry[name]' => $name,
+                    'registry[type]' => RegistryKeyType::STRING->value,
+                    'registry[value]' => 'x',
+                ]));
+                $this->assertResponseStatusCodeSame(422, $context);
+                $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), $context);
+
+                $crawler = $client->request('GET', '/system/new');
+                $client->submit($crawler->selectButton('Save')->form([
+                    'system[key]' => 'app',
+                    'system[name]' => $name,
+                    'system[type]' => RegistryKeyType::STRING->value,
+                    'system[value]' => 'x',
+                ]));
+                $this->assertResponseStatusCodeSame(422, $context);
+                $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), $context);
+            }
+
+            $this->assertSame([], $registry->registryAll(), $engine.' '.$delimiter);
+            $this->assertSame([], $registry->systemAll(), $engine.' '.$delimiter);
+
+            $key = 'x'.$delimiter.'y';
+            $crawler = $client->request('GET', '/registry/new');
+            $client->submit($crawler->selectButton('Save')->form([
+                'registry[user_id]' => '3',
+                'registry[key]' => $key,
+                'registry[name]' => 'n',
+                'registry[type]' => RegistryKeyType::STRING->value,
+                'registry[value]' => 'x',
+            ]));
+            $this->assertResponseRedirects('/registry/');
+            $this->assertSame('x', $registry->registryRead(3, $key, 'n', RegistryKeyType::STRING));
+
+            $crawler = $client->request('GET', '/system/new');
+            $client->submit($crawler->selectButton('Save')->form([
+                'system[key]' => $key,
+                'system[name]' => 'n',
+                'system[type]' => RegistryKeyType::STRING->value,
+                'system[value]' => 'x',
+            ]));
+            $this->assertResponseRedirects('/system/');
+            $this->assertSame('x', $registry->systemRead($key, 'n', RegistryKeyType::STRING));
+
+            // and the list views show them
+            $client->request('GET', '/registry/');
+            $this->assertResponseIsSuccessful();
+            $client->request('GET', '/system/');
+            $this->assertResponseIsSuccessful();
+        }
     }
 }

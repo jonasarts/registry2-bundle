@@ -51,6 +51,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CRUD UI: editing a key that does not exist (a well-formed but unknown
   `user_id`/`key`/`name`/`type` reference) showed an empty form, and saving it
   created the key. It now answers 404 on GET and POST, as documented.
+- Redis engine: a name containing the delimiter (default `:`) broke
+  `registryAll()` / `systemAll()` for good ("is not a valid backing value for
+  enum RegistryKeyType", so the CRUD list answered 500) or listed the field
+  under a wrong name and type (`a:b` of type `s` as name `a`, type `b`), so
+  deleting it from the list hit a different key. The listings now split the
+  type off at the end of the field and skip entries the engine cannot have
+  written (unknown type, no type suffix, non-numeric user id); a prefix that
+  contains the delimiter works too. `registryWrite()` / `systemWrite()` now
+  reject a name containing the delimiter (`InvalidArgumentException`). Keys may
+  still contain it.
+- CRUD UI: a name containing `:` (or the configured delimiter) failed with HTTP
+  500; it is now a form error. The controllers receive
+  `registry.globals.delimiter` (new optional constructor argument `$delimiter`)
+  and pass it to the form types (new option `name_delimiters`).
 
 ### Deprecated
 

@@ -44,6 +44,17 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
   discrete, validated parameters (`user_id`, `key`, `name`, `type`) rather than a
   client-supplied serialized entity. Unknown/invalid references yield 404.
 
+## Validation
+
+- The user id is required and must be `>= 0`.
+- A name must not contain `:` or the configured `registry.globals.delimiter`
+  (see [configuration](02-configuration.md#names-and-the-delimiter)); a key may.
+- An empty value is stored as an empty string (this is also how boolean `false`
+  is stored).
+
+Invalid submissions re-render the form with the errors (HTTP 422); nothing is
+written.
+
 ## Customizing the layout
 
 The templates extend `ui.base_template`. Provide a layout that defines the

@@ -21,8 +21,10 @@ use Symfony\Component\Form\Extension\Core\Type\TextareaType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
 use Symfony\Component\Form\FormBuilderInterface;
 use Symfony\Component\OptionsResolver\OptionsResolver;
+use Symfony\Component\Validator\Constraints\Callback;
 use Symfony\Component\Validator\Constraints\Length;
 use Symfony\Component\Validator\Constraints\NotBlank;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 /**
  * Symfony Form.
@@ -33,7 +35,7 @@ use Symfony\Component\Validator\Constraints\NotBlank;
 class SystemType extends AbstractType
 {
     /**
-     * @param array{mode: 'new'|'edit'|null} $options
+     * @param array{mode: 'new'|'edit'|null, name_delimiters: list<non-empty-string>} $options
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -56,6 +58,18 @@ class SystemType extends AbstractType
                 'constraints' => [
                     new NotBlank(),
                     new Length(max: 255),
+                    // The registry keeps "<key>:<name>" paths and the redis
+                    // engine "<name><delimiter><type>" fields: a name must not
+                    // contain either delimiter (the registry would throw).
+                    new Callback(static function (mixed $name, ExecutionContextInterface $context) use ($options): void {
+                        foreach ($options['name_delimiters'] as $delimiter) {
+                            if (is_string($name) && str_contains($name, $delimiter)) {
+                                $context->addViolation(sprintf('The name must not contain "%s".', $delimiter));
+
+                                return;
+                            }
+                        }
+                    }),
                 ],
                 'required' => true,
                 'disabled' => $read_only,
@@ -89,6 +103,10 @@ class SystemType extends AbstractType
         $resolver->setDefaults([
             'data_class' => SystemKey::class,
             'mode' => null,
+            // delimiters a name must not contain; the controllers pass ':' and
+            // the configured registry.globals.delimiter
+            'name_delimiters' => [':'],
         ]);
+        $resolver->setAllowedTypes('name_delimiters', 'string[]');
     }
 }

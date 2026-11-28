@@ -45,6 +45,45 @@ class RedisRegistryEngine implements RegistryEngineInterface
     }
 
     /**
+     * The hash field of a name: "<name><delimiter><type>".
+     */
+    private function getField(string $name, RegistryKeyType $type): string
+    {
+        return $name.$this->delimiter.$type->value;
+    }
+
+    /**
+     * A name must not contain the delimiter, so a field stays readable as
+     * "<name><delimiter><type>" by any client (the same rule as the registry
+     * facade applies to its ':' delimiter).
+     */
+    private function assertWritableName(string $name): void
+    {
+        if (str_contains($name, $this->delimiter)) {
+            throw new InvalidArgumentException(sprintf('The name must not contain the delimiter "%s".', $this->delimiter));
+        }
+    }
+
+    /**
+     * Split a hash field into name and type. The type is the fixed suffix
+     * "<delimiter><type>", so a name that contains the delimiter (stored before
+     * names were checked) is still read back unchanged.
+     *
+     * @return array{string, RegistryKeyType}|null null for a field the engine cannot have written
+     */
+    private function parseField(string $field): ?array
+    {
+        foreach (RegistryKeyType::cases() as $type) {
+            $suffix = $this->delimiter.$type->value;
+            if (str_ends_with($field, $suffix)) {
+                return [substr($field, 0, -\strlen($suffix)), $type];
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Constructor.
      */
     public function __construct(object $redis, private readonly string $prefix, string $registry_delimiter)
@@ -73,7 +112,7 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function registryExists(int $user_id, string $key, string $name, RegistryKeyType $type): bool
     {
-        return $this->redis->hExists($this->getHashKey($key, $user_id), $name.$this->delimiter.$type->value) > 0;
+        return $this->redis->hExists($this->getHashKey($key, $user_id), $this->getField($name, $type)) > 0;
     }
 
     /**
@@ -82,7 +121,7 @@ class RedisRegistryEngine implements RegistryEngineInterface
     public function registryDelete(int $user_id, string $key, string $name, RegistryKeyType $type): bool
     {
         // false if failure, 0 if doesn't exist, long number of deleted keys
-        $r = $this->redis->hDel($this->getHashKey($key, $user_id), $name.$this->delimiter.$type->value);
+        $r = $this->redis->hDel($this->getHashKey($key, $user_id), $this->getField($name, $type));
 
         return (false != $r) && ($r > 0);
     }
@@ -92,7 +131,7 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function registryRead(int $user_id, string $key, string $name, RegistryKeyType $type): bool|string
     {
-        $value = $this->redis->hGet($this->getHashKey($key, $user_id), $name.$this->delimiter.$type->value);
+        $value = $this->redis->hGet($this->getHashKey($key, $user_id), $this->getField($name, $type));
 
         return is_string($value) ? $value : false;
     }
@@ -100,11 +139,14 @@ class RedisRegistryEngine implements RegistryEngineInterface
     /**
      * set.
      *
+     * @throws InvalidArgumentException if the name contains the delimiter
      * @throws JsonException
      */
     public function registryWrite(int $user_id, string $key, string $name, RegistryKeyType $type, mixed $value): bool
     {
-        return false !== $this->redis->hSet($this->getHashKey($key, $user_id), $name.$this->delimiter.$type->value, $this->stringify($value));
+        $this->assertWritableName($name);
+
+        return false !== $this->redis->hSet($this->getHashKey($key, $user_id), $this->getField($name, $type), $this->stringify($value));
     }
 
     /**
@@ -114,30 +156,41 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function registryAll(): array
     {
-        $prefix = $this->prefix;
+        $scope = $this->prefix.$this->delimiter.'registry'.$this->delimiter;
         /** @var non-empty-string $delimiter */
         $delimiter = $this->delimiter;
 
         /** @var array<int, string> $keys */
-        $keys = $this->redis->keys($prefix.$delimiter.'registry'.$delimiter.'*');
+        $keys = $this->redis->keys($scope.'*');
 
         $entities = [];
 
-        foreach ($keys as $key) {
+        foreach ($keys as $hashKey) {
+            if (!str_starts_with($hashKey, $scope)) {
+                continue;
+            }
+
+            // "<user id><delimiter><key>"; the key may contain the delimiter
+            $parts = explode($delimiter, substr($hashKey, \strlen($scope)), 2);
+            if (2 !== \count($parts) || (string) (int) $parts[0] !== $parts[0]) {
+                continue;
+            }
+
             /** @var array<string, string> $values */
-            $values = $this->redis->hGetAll($key);
-            foreach ($values as $name => $value) {
-                $k = explode($delimiter, $key, 4);
-                $n = explode($delimiter, $name);
+            $values = $this->redis->hGetAll($hashKey);
+            foreach ($values as $field => $value) {
+                $parsed = $this->parseField((string) $field);
+                if (null === $parsed) {
+                    continue;
+                }
 
-                $array = [];
-                $array['user_id'] = (int) $k[2];
-                $array['key'] = $k[3];
-                $array['name'] = $n[0];
-                $array['type'] = $n[1];
-                $array['value'] = $value;
-
-                $entities[] = RegKey::fromArray($array);
+                $entities[] = RegKey::fromArray([
+                    'user_id' => (int) $parts[0],
+                    'key' => $parts[1],
+                    'name' => $parsed[0],
+                    'type' => $parsed[1]->value,
+                    'value' => $value,
+                ]);
             }
         }
 
@@ -148,7 +201,7 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function systemExists(string $key, string $name, RegistryKeyType $type): bool
     {
-        return $this->redis->hExists($this->getHashKey($key), $name.$this->delimiter.$type->value) > 0;
+        return $this->redis->hExists($this->getHashKey($key), $this->getField($name, $type)) > 0;
     }
 
     /**
@@ -157,7 +210,7 @@ class RedisRegistryEngine implements RegistryEngineInterface
     public function systemDelete(string $key, string $name, RegistryKeyType $type): bool
     {
         // false if failure, 0 if doesn't exist, long number of deleted keys
-        $r = $this->redis->hDel($this->getHashKey($key), $name.$this->delimiter.$type->value);
+        $r = $this->redis->hDel($this->getHashKey($key), $this->getField($name, $type));
 
         return (false !== $r) && ($r > 0);
     }
@@ -167,18 +220,21 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function systemRead(string $key, string $name, RegistryKeyType $type): bool|string
     {
-        $value = $this->redis->hGet($this->getHashKey($key), $name.$this->delimiter.$type->value);
+        $value = $this->redis->hGet($this->getHashKey($key), $this->getField($name, $type));
 
         return is_string($value) ? $value : false;
     }
 
     // set
     /**
+     * @throws InvalidArgumentException if the name contains the delimiter
      * @throws JsonException
      */
     public function systemWrite(string $key, string $name, RegistryKeyType $type, mixed $value): bool
     {
-        return false !== $this->redis->hSet($this->getHashKey($key), $name.$this->delimiter.$type->value, $this->stringify($value));
+        $this->assertWritableName($name);
+
+        return false !== $this->redis->hSet($this->getHashKey($key), $this->getField($name, $type), $this->stringify($value));
     }
 
     /**
@@ -188,29 +244,35 @@ class RedisRegistryEngine implements RegistryEngineInterface
      */
     public function systemAll(): array
     {
-        $prefix = $this->prefix;
-        /** @var non-empty-string $delimiter */
-        $delimiter = $this->delimiter;
+        $scope = $this->prefix.$this->delimiter.'system'.$this->delimiter;
 
         /** @var array<int, string> $keys */
-        $keys = $this->redis->keys($prefix.$delimiter.'system'.$delimiter.'*');
+        $keys = $this->redis->keys($scope.'*');
 
         $entities = [];
 
-        foreach ($keys as $key) {
+        foreach ($keys as $hashKey) {
+            if (!str_starts_with($hashKey, $scope)) {
+                continue;
+            }
+
+            // the key is everything after the scope and may contain the delimiter
+            $key = substr($hashKey, \strlen($scope));
+
             /** @var array<string, string> $values */
-            $values = $this->redis->hGetAll($key);
-            foreach ($values as $name => $value) {
-                $k = explode($delimiter, $key, 3);
-                $n = explode($delimiter, $name);
+            $values = $this->redis->hGetAll($hashKey);
+            foreach ($values as $field => $value) {
+                $parsed = $this->parseField((string) $field);
+                if (null === $parsed) {
+                    continue;
+                }
 
-                $array = [];
-                $array['key'] = $k[2];
-                $array['name'] = $n[0];
-                $array['type'] = $n[1];
-                $array['value'] = $value;
-
-                $entities[] = SysKey::fromArray($array);
+                $entities[] = SysKey::fromArray([
+                    'key' => $key,
+                    'name' => $parsed[0],
+                    'type' => $parsed[1]->value,
+                    'value' => $value,
+                ]);
             }
         }
 

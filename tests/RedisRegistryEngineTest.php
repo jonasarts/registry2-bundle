@@ -570,4 +570,188 @@ class RedisRegistryEngineTest extends TestCase
         $this->assertFalse($engine->registryExists($userA, 'ui', 'state', RegistryKeyType::STRING));
         $this->assertSame('b', $engine->registryRead($userB, 'ui', 'state', RegistryKeyType::STRING));
     }
+
+    // --- Delimiter in names and keys ---
+
+    /**
+     * Delimiters and prefixes swept by the delimiter tests: single and
+     * multi-character delimiters, and a prefix that contains the delimiter.
+     *
+     * @return list<array{string, string}> [delimiter, prefix]
+     */
+    private function delimiterSetups(): array
+    {
+        $setups = [];
+        foreach ([':', '|', '::', '.', '/'] as $delimiter) {
+            $setups[] = [$delimiter, 'reg'];
+            $setups[] = [$delimiter, 'my'.$delimiter.'app'];
+        }
+
+        return $setups;
+    }
+
+    /**
+     * Names that contain the delimiter, incl. ones that end in "<delimiter><type
+     * letter>" and so look like a name/type pair themselves.
+     *
+     * @return list<string>
+     */
+    private function namesWithDelimiter(string $d): array
+    {
+        $names = ['a'.$d.'b', $d.'a', 'a'.$d, $d, 'a'.$d.$d.'b'];
+        foreach (RegistryKeyType::cases() as $type) {
+            $names[] = 'a'.$d.$type->value;
+        }
+
+        return array_values(array_unique($names));
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function keysWithDelimiter(string $d): array
+    {
+        return ['app', 'x'.$d.'y', $d, 'x'.$d.'s', '7'.$d.'x'];
+    }
+
+    /**
+     * Fields stored before names were checked (or by another client) may
+     * contain the delimiter. The listing splits the type off at the end, so it
+     * reports exactly the stored (key, name, type), and deleting a listed entry
+     * removes exactly its own field: never a sibling such as name "a" with type
+     * "b" for the field "a:b:s".
+     */
+    public function testAllListsAndDeleteHitsExactlyFieldsWhoseNamesContainTheDelimiter(): void
+    {
+        foreach ($this->delimiterSetups() as [$d, $prefix]) {
+            $redis = new InMemoryRedisClient();
+            $engine = new RedisRegistryEngine($redis, $prefix, $d);
+
+            $expectedRegistry = [];
+            $expectedSystem = [];
+            foreach ($this->keysWithDelimiter($d) as $key) {
+                foreach ([...$this->namesWithDelimiter($d), 'a', 'b'] as $name) {
+                    foreach (RegistryKeyType::cases() as $type) {
+                        $value = json_encode([$key, $name, $type->value], \JSON_THROW_ON_ERROR);
+                        $redis->hashes[$prefix.$d.'registry'.$d.'7'.$d.$key][$name.$d.$type->value] = $value;
+                        $redis->hashes[$prefix.$d.'system'.$d.$key][$name.$d.$type->value] = $value;
+                        $expectedRegistry[] = [7, $key, $name, $type, $value];
+                        $expectedSystem[] = [$key, $name, $type, $value];
+                    }
+                }
+            }
+
+            $context = sprintf('delimiter "%s", prefix "%s"', $d, $prefix);
+            $registry = array_map(static fn (RegistryKey $k): array => [$k->getUserId(), $k->getKey(), $k->getName(), $k->getType(), $k->getValue()], $engine->registryAll());
+            $system = array_map(static fn (SystemKey $k): array => [$k->getKey(), $k->getName(), $k->getType(), $k->getValue()], $engine->systemAll());
+            $this->assertEqualsCanonicalizing($expectedRegistry, $registry, $context);
+            $this->assertEqualsCanonicalizing($expectedSystem, $system, $context);
+
+            $fields = static fn (): int => array_sum(array_map(count(...), $redis->hashes));
+            $total = $fields();
+            foreach ($registry as [$userId, $key, $name, $type]) {
+                $hash = $prefix.$d.'registry'.$d.$userId.$d.$key;
+                $this->assertTrue($engine->registryDelete($userId, $key, $name, $type), $context.', '.$name);
+                $this->assertArrayNotHasKey($name.$d.$type->value, $redis->hashes[$hash] ?? [], $context.', '.$name);
+                $this->assertSame(--$total, $fields(), $context.', '.$name);
+            }
+
+            foreach ($system as [$key, $name, $type]) {
+                $hash = $prefix.$d.'system'.$d.$key;
+                $this->assertTrue($engine->systemDelete($key, $name, $type), $context.', '.$name);
+                $this->assertArrayNotHasKey($name.$d.$type->value, $redis->hashes[$hash] ?? [], $context.', '.$name);
+                $this->assertSame(--$total, $fields(), $context.', '.$name);
+            }
+
+            $this->assertSame([], $redis->hashes, $context);
+        }
+    }
+
+    /**
+     * Writing a name that contains the delimiter is rejected and writes
+     * nothing, for registry and system keys.
+     */
+    public function testWriteRejectsANameContainingTheDelimiter(): void
+    {
+        foreach ($this->delimiterSetups() as [$d, $prefix]) {
+            $redis = new InMemoryRedisClient();
+            $engine = new RedisRegistryEngine($redis, $prefix, $d);
+
+            foreach ($this->namesWithDelimiter($d) as $name) {
+                foreach ([
+                    'registryWrite' => static fn (): bool => $engine->registryWrite(1, 'app', $name, RegistryKeyType::STRING, 'x'),
+                    'systemWrite' => static fn (): bool => $engine->systemWrite('app', $name, RegistryKeyType::STRING, 'x'),
+                ] as $method => $write) {
+                    $context = sprintf('%s("%s") with delimiter "%s"', $method, $name, $d);
+                    try {
+                        $write();
+                        $this->fail($context.' was not rejected');
+                    } catch (InvalidArgumentException $e) {
+                        $this->assertSame(sprintf('The name must not contain the delimiter "%s".', $d), $e->getMessage(), $context);
+                    }
+                }
+            }
+
+            $this->assertSame([], $redis->hashes, 'delimiter "'.$d.'"');
+        }
+    }
+
+    /**
+     * Keys may contain the delimiter: the key is the rest of the hash key after
+     * the fixed scope (and user id), so it round-trips through write, the
+     * listing and delete.
+     */
+    public function testKeysContainingTheDelimiterRoundTrip(): void
+    {
+        foreach ($this->delimiterSetups() as [$d, $prefix]) {
+            foreach ($this->keysWithDelimiter($d) as $key) {
+                $redis = new InMemoryRedisClient();
+                $engine = new RedisRegistryEngine($redis, $prefix, $d);
+                $context = sprintf('key "%s", delimiter "%s", prefix "%s"', $key, $d, $prefix);
+
+                $this->assertTrue($engine->registryWrite(7, $key, 'n', RegistryKeyType::INTEGER, 5), $context);
+                $this->assertTrue($engine->systemWrite($key, 'n', RegistryKeyType::INTEGER, 5), $context);
+
+                $all = $engine->registryAll();
+                $this->assertCount(1, $all, $context);
+                $this->assertSame([7, $key, 'n', RegistryKeyType::INTEGER, '5'], [$all[0]->getUserId(), $all[0]->getKey(), $all[0]->getName(), $all[0]->getType(), $all[0]->getValue()], $context);
+                $all = $engine->systemAll();
+                $this->assertCount(1, $all, $context);
+                $this->assertSame([$key, 'n', RegistryKeyType::INTEGER, '5'], [$all[0]->getKey(), $all[0]->getName(), $all[0]->getType(), $all[0]->getValue()], $context);
+
+                $this->assertTrue($engine->registryDelete(7, $key, 'n', RegistryKeyType::INTEGER), $context);
+                $this->assertTrue($engine->systemDelete($key, 'n', RegistryKeyType::INTEGER), $context);
+                $this->assertSame([], $redis->hashes, $context);
+            }
+        }
+    }
+
+    /**
+     * Entries the engine cannot have written (no type suffix, an unknown type,
+     * a non-numeric user id, no key part) are skipped; they do not break the
+     * listing of the valid entries next to them.
+     */
+    public function testAllSkipsUnparsableEntries(): void
+    {
+        foreach ($this->delimiterSetups() as [$d, $prefix]) {
+            $redis = new InMemoryRedisClient();
+            $engine = new RedisRegistryEngine($redis, $prefix, $d);
+            $context = sprintf('delimiter "%s", prefix "%s"', $d, $prefix);
+
+            $invalidFields = ['plain' => 'x', 'name'.$d.'zz' => 'x', 'name'.$d => 'x', 'name'.$d.'S' => 'x', 'names' => 'x'];
+            $redis->hashes[$prefix.$d.'registry'.$d.'7'.$d.'app'] = $invalidFields + ['ok'.$d.'s' => 'v'];
+            $redis->hashes[$prefix.$d.'registry'.$d.'abc'.$d.'app'] = ['ok'.$d.'s' => 'x'];
+            $redis->hashes[$prefix.$d.'registry'.$d.'7'] = ['ok'.$d.'s' => 'x'];
+            $redis->hashes[$prefix.$d.'registry'.$d.'07'.$d.'app'] = ['ok'.$d.'s' => 'x'];
+            $redis->hashes[$prefix.$d.'system'.$d.'app'] = $invalidFields + ['ok'.$d.'s' => 'v'];
+
+            $registry = $engine->registryAll();
+            $this->assertCount(1, $registry, $context);
+            $this->assertSame([7, 'app', 'ok', RegistryKeyType::STRING, 'v'], [$registry[0]->getUserId(), $registry[0]->getKey(), $registry[0]->getName(), $registry[0]->getType(), $registry[0]->getValue()], $context);
+
+            $system = $engine->systemAll();
+            $this->assertCount(1, $system, $context);
+            $this->assertSame(['app', 'ok', RegistryKeyType::STRING, 'v'], [$system[0]->getKey(), $system[0]->getName(), $system[0]->getType(), $system[0]->getValue()], $context);
+        }
+    }
 }

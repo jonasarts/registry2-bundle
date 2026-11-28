@@ -34,6 +34,19 @@ registry:
         role: 'ROLE_REGISTRY_ADMIN'
 ```
 
+## Names and the delimiter
+
+A **name** must not contain `:` (the registry rejects it with a
+`RuntimeException`) and, with the Redis engine, not the configured
+`globals.delimiter` either (`InvalidArgumentException`): the Redis engine stores
+each value in a hash field `<name><delimiter><type>`. A **key** may contain the
+delimiter. The CRUD UI reports both cases as a form error.
+
+Redis fields that do not end in `<delimiter><type>` (for example written by
+another client) are skipped by `registryAll()` / `systemAll()` instead of
+breaking the listing; names that contain the delimiter and were stored before
+this check are listed and deleted correctly.
+
 ## Using the Redis engine
 
 The Redis engine is optional and has **no** hard dependency on
