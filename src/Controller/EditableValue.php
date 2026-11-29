@@ -27,7 +27,10 @@ trait EditableValue
      * Convert a (typed) stored value into the string shown in the edit form.
      *
      * Date/time values are decoded to unix timestamps on read; render them as a
-     * human-readable string so the form round-trips cleanly.
+     * human-readable but lossless ATOM string (date, time and UTC offset), which
+     * the form accepts and strtotime() reads back as the same timestamp. A date
+     * or time alone would save a different point in time when the form is
+     * submitted unchanged (midnight, or the time of day on the current date).
      *
      * @throws JsonException
      */
@@ -37,12 +40,12 @@ trait EditableValue
             return '';
         }
 
-        if (RegistryKeyType::DATE === $type && is_int($value)) {
-            return date('Y-m-d', $value);
-        }
+        if ((RegistryKeyType::DATE === $type || RegistryKeyType::TIME === $type) && is_int($value)) {
+            $local = date(DateTimeInterface::ATOM, $value);
 
-        if (RegistryKeyType::TIME === $type && is_int($value)) {
-            return date('H:i:s', $value);
+            // ATOM has no seconds in the offset: historic local mean times
+            // (e.g. -03:30:52) would be off by those seconds, so fall back to UTC.
+            return strtotime($local) === $value ? $local : gmdate(DateTimeInterface::ATOM, $value);
         }
 
         return match (true) {

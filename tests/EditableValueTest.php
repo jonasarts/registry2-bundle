@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Tests;
 
+use DateTimeInterface;
 use jonasarts\Bundle\RegistryBundle\Controller\EditableValue;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use PHPUnit\Framework\TestCase;
@@ -51,21 +52,33 @@ class EditableValueTest extends TestCase
         $this->assertSame('', $this->sut()->call(RegistryKeyType::BOOLEAN, false));
     }
 
-    public function testDateTimestampIsFormattedAsDate(): void
+    /**
+     * A date/time timestamp is shown with date, time and UTC offset (ATOM), so it is
+     * read back (strtotime(), as AbstractRegistry does) as the same timestamp
+     * in any default timezone: neither cut to midnight (date only) nor moved
+     * to the current day (time only).
+     */
+    public function testDateAndTimeTimestampsAreShownLosslessly(): void
     {
-        $ts = strtotime('2013-10-16');
+        $timezoneBefore = date_default_timezone_get();
 
-        $this->assertSame(date('Y-m-d', $ts), $this->sut()->call(RegistryKeyType::DATE, $ts));
-    }
+        try {
+            foreach (['UTC', 'Europe/Zurich', 'America/St_Johns', 'Asia/Kathmandu', 'Pacific/Kiritimati'] as $timezone) {
+                date_default_timezone_set($timezone);
+                foreach ([\PHP_INT_MIN >> 32, -1, 0, 1, 951_782_400, 1_711_846_800, 1_795_967_100, 2_147_483_648, 4_102_444_799] as $ts) {
+                    foreach ([RegistryKeyType::DATE, RegistryKeyType::TIME] as $type) {
+                        $shown = $this->sut()->call($type, $ts);
+                        $context = sprintf('%s, %s, %d: "%s"', $timezone, $type->name, $ts, $shown);
 
-    public function testTimeTimestampIsFormattedAsTime(): void
-    {
-        $ts = strtotime('2013-10-16 13:45:30');
-
-        $result = $this->sut()->call(RegistryKeyType::TIME, $ts);
-
-        $this->assertMatchesRegularExpression('/^\d{2}:\d{2}:\d{2}$/', $result);
-        $this->assertSame(date('H:i:s', $ts), $result);
+                        // the local time, or UTC where the local offset has seconds
+                        $this->assertContains($shown, [date(DateTimeInterface::ATOM, $ts), gmdate(DateTimeInterface::ATOM, $ts)], $context);
+                        $this->assertSame($ts, strtotime($shown), $context);
+                    }
+                }
+            }
+        } finally {
+            date_default_timezone_set($timezoneBefore);
+        }
     }
 
     public function testAlreadyStringDateIsLeftUntouched(): void

@@ -99,9 +99,12 @@ class SystemType extends AbstractType
                 'disabled' => $read_only,
             ])
             // An empty textarea is an empty string (also how boolean false is
-            // stored), never null: setValue() only takes a string.
+            // stored), never null: setValue() only takes a string. The value is
+            // not trimmed, so a string with surrounding whitespace survives an
+            // edit saved unchanged.
             ->add('value', TextareaType::class, [
                 'empty_data' => '',
+                'trim' => false,
                 'required' => false,
             ]);
 

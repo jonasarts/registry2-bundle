@@ -13,6 +13,9 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Tests;
 
+use DateTime;
+use DateTimeImmutable;
+use DateTimeZone;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\RegistryType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
@@ -540,6 +543,76 @@ final class CrudUiTest extends BundleKernelTestCase
             $this->assertEquals($before, [$registry->registryRead(3, 'app', 'n', $type), $registry->systemRead('app', 'n', $type)], $typeValue);
             $registry->registryDelete(3, 'app', 'n', $type);
             $registry->systemDelete('app', 'n', $type);
+        }
+    }
+
+    /**
+     * Opening the edit form and saving it unchanged must not change the value:
+     * the read-back after the save is identical to the read-back before it.
+     * Swept over every type (dates/times with a time of day, on days other
+     * than today, written as DateTime objects; the integer range limits;
+     * large, small and negative floats; ...), for registry and system keys,
+     * with both engines. All points in time are absolute (no "today").
+     */
+    public function testEditSavedUnchangedRoundTripsTheValue(): void
+    {
+        $utc = new DateTimeZone('UTC');
+        $zurich = new DateTimeZone('Europe/Zurich');
+        $values = [
+            RegistryKeyType::DATE->value => [
+                new DateTimeImmutable('2026-11-29 15:45:00', $utc),
+                new DateTimeImmutable('1999-12-31 23:59:59', $zurich),
+                new DateTime('2020-02-29 00:00:01', $utc),
+                new DateTimeImmutable('2038-01-19 03:14:08', $utc),
+                new DateTimeImmutable('1969-07-20 20:17:40', $utc),
+                '2024-03-31 02:30:00 UTC',
+                1_764_431_100,
+            ],
+            RegistryKeyType::TIME->value => [
+                new DateTimeImmutable('2020-01-01 12:30:00', $utc),
+                new DateTimeImmutable('2001-09-09 01:46:40', $zurich),
+                new DateTime('1970-01-01 00:00:00', $utc),
+                new DateTimeImmutable('2026-03-29 02:30:00', $zurich),
+                '1999-12-31 23:59:59 UTC',
+            ],
+            RegistryKeyType::INTEGER->value => [\PHP_INT_MIN, \PHP_INT_MIN + 1, -1, 0, 1, \PHP_INT_MAX - 1, \PHP_INT_MAX],
+            RegistryKeyType::FLOAT->value => [1e25, -1e25, 1.5e-10, -1.5e-10, -0.5, 0.0, -2.0, 3.25, \PHP_FLOAT_MAX, -\PHP_FLOAT_MAX],
+            RegistryKeyType::BOOLEAN->value => [true, false],
+            RegistryKeyType::STRING->value => ['', 'blue', '0', '{"a":1}', 'Grüezi ✓', "multi\nline", 'a <b> & "c"', ' padded ', "\tindented\n"],
+            RegistryKeyType::ARRAY->value => [[], [1, 2, 3], ['a' => 1], ['nested' => ['x' => [true, null, 1.5, 'y']]]],
+        ];
+
+        foreach (['doctrine', 'redis'] as $engine) {
+            self::ensureKernelShutdown();
+            $client = $this->client('admin', $engine);
+            $registry = self::registry();
+
+            foreach ($values as $typeValue => $typeValues) {
+                $type = RegistryKeyType::from($typeValue);
+                foreach ($typeValues as $i => $value) {
+                    $context = sprintf('%s engine, type %s, value #%d (%s)', $engine, $typeValue, $i, get_debug_type($value));
+
+                    $registry->registryWrite(3, 'rt', 'n', $type, $value);
+                    $registry->systemWrite('rt', 'n', $type, $value);
+                    $before = [$registry->registryRead(3, 'rt', 'n', $type), $registry->systemRead('rt', 'n', $type)];
+                    $this->assertNotNull($before[0], $context);
+
+                    foreach ([
+                        ['/registry/edit?user_id=3&key=rt&name=n&type='.$typeValue, '/registry/'],
+                        ['/system/edit?key=rt&name=n&type='.$typeValue, '/system/'],
+                    ] as [$uri, $index]) {
+                        $crawler = $client->request('GET', $uri);
+                        $this->assertResponseIsSuccessful($context.', GET '.$uri);
+                        $client->submit($crawler->selectButton('Save')->form());
+                        $this->assertResponseRedirects($index, null, $context.', POST '.$uri);
+                    }
+
+                    $this->assertSame($before, [$registry->registryRead(3, 'rt', 'n', $type), $registry->systemRead('rt', 'n', $type)], $context);
+
+                    $registry->registryDelete(3, 'rt', 'n', $type);
+                    $registry->systemDelete('rt', 'n', $type);
+                }
+            }
         }
     }
 

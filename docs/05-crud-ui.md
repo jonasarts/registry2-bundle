@@ -74,7 +74,11 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
   | String (`s`) | anything, including empty |
 
   An empty value is stored as an empty string (this is also how boolean
-  `false` is stored).
+  `false` is stored). The value is not trimmed.
+
+- The edit form shows the stored value so that saving it unchanged stores the
+  same value: dates and times with date, time and UTC offset
+  (`2026-11-29T15:45:00+01:00`, ATOM), booleans as `1` / empty, arrays as JSON.
 
 Invalid submissions re-render the form with the errors (HTTP 422); nothing is
 written.

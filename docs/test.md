@@ -77,7 +77,9 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
   sweeps delimiters (single/multi-character, prefixes containing them), names
   and keys containing the delimiter, and unparsable entries through the
   listings, delete and write (against the in-memory fake client).
-- `EntityTest` / `EditableValueTest` — entity and value-object behaviour.
+- `EntityTest` / `EditableValueTest` — entity and value-object behaviour;
+  `EditableValueTest` sweeps date/time timestamps across time zones and checks
+  that the edit form's string reads back as the same timestamp.
 - `RegistryExtensionTest` — the DI layer (`configure()` + `loadExtension()`):
   default and overridden configuration, engine selection and the
   `RegistryInterface` binding.
@@ -118,7 +120,11 @@ and scenario.
   URL; empty or negative user ids, names containing `:` or the configured
   delimiter (Doctrine and Redis engine), and values that do not match their
   type (swept per type, incl. the edit form's pre-filled values) are form
-  errors (422) that write nothing.
+  errors (422) that write nothing. Opening the edit form and saving it unchanged reads back
+  the identical value, swept per type (dates and times with a time of day on
+  fixed days, written as `DateTime` objects; `PHP_INT_MIN` / `PHP_INT_MAX`;
+  large, small and negative floats; booleans; strings with whitespace; arrays)
+  for registry and system keys with both engines.
 
 ### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 

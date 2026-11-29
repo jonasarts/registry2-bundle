@@ -92,6 +92,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   registry reads back as their type: an integer literal (`i`), a number (`f`),
   `1`, `0` or empty (`b`), a unix timestamp or a `strtotime()` string (`d`,
   `t`), a JSON array or object (`a`); strings are unchanged.
+- CRUD UI: saving the edit form unchanged changed date and time values: the
+  form showed a date as `Y-m-d` (saved as midnight) and a time as `H:i:s`
+  (saved on the current day). Both are now shown losslessly with date, time and
+  UTC offset (ATOM, e.g. `2026-11-29T15:45:00+01:00`). The value field is no
+  longer trimmed, so strings with leading or trailing whitespace survive an
+  unchanged save too.
 
 ### Deprecated
 
