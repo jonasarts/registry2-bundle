@@ -23,7 +23,7 @@ composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
 composer phpstan                # PHPStan
 composer test                   # unit suite
-composer test-integration       # integration suite (kernel tests; redis/DB parts skip without services)
+REDIS_HOST=127.0.0.1 composer test-integration  # integration suite (live redis only with REDIS_HOST, DB only with REGISTRY_DATABASE_URL)
 docker compose down
 ```
 

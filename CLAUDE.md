@@ -18,12 +18,13 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   will falsely call it unused — ignore that false positive).
 - Before claiming done, all gates must pass: `composer validate --strict`,
   `composer normalize --dry-run`, `composer cs-check`, `composer rector-check`,
-  `composer phpstan`, `composer test`, `composer test-integration` (with redis),
+  `composer phpstan`, `composer test`, `composer test-integration` (with `REDIS_HOST` set),
   `composer audit`, plus `composer-require-checker check
   --config-file=composer-require-checker.json` and `composer-unused`.
 - The integration suite boots a test kernel (in-memory SQLite, no service needed);
-  its live-redis / database parts skip unless redis (`docker compose up -d`) or
-  `REGISTRY_DATABASE_URL` is available. The CRUD UI test uses exactly the route
+  its live-redis / database parts are opt-in and skip unless `REDIS_HOST` or
+  `REGISTRY_DATABASE_URL` is set (never point them at a redis or database
+  holding real data). The CRUD UI test uses exactly the route
   import documented in docs/ — keep both in sync.
 
 ## Never

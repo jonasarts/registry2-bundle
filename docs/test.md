@@ -142,18 +142,20 @@ and scenario.
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings
-and delete. It skips automatically when the phpredis extension is missing or no
-redis is reachable; CI runs it in a separate step with `--fail-on-skipped`, so
-an unreachable redis fails the job.
-Connection is configured via the `REDIS_HOST` / `REDIS_PORT` environment
-variables (defaults `127.0.0.1:6379`).
+and delete. It is opt-in: it runs only when `REDIS_HOST` is set (port
+`REDIS_PORT`, default `6379`), so a local run never writes to a redis it was
+not pointed at. It skips when `REDIS_HOST` is unset, the phpredis extension is
+missing or the server is not reachable; CI sets `REDIS_HOST` and runs it in a
+separate step with `--fail-on-skipped`, so an unreachable redis fails the job.
+**It deletes all keys under its prefix `bundle-test/`**, so point it at a
+throwaway redis.
 
 The bundle ships a `compose.yaml` to start redis locally:
 
 ```bash
-docker compose up -d          # start redis on 127.0.0.1:6379
-composer test-integration     # run the integration suite
-docker compose down           # stop
+docker compose up -d                              # start redis on 127.0.0.1:6379
+REDIS_HOST=127.0.0.1 composer test-integration    # run the integration suite incl. live redis
+docker compose down                               # stop
 ```
 
 `DoctrineRegistryIntegrationTest`: the Doctrine engine against a **real**

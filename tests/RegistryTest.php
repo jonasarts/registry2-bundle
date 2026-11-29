@@ -25,9 +25,10 @@ use RedisException;
  * End-to-end integration test for RedisRegistry against a real redis server.
  *
  * Part of the `integration` test suite. It is self-contained (no ordering
- * dependencies) and skips automatically when the phpredis extension is missing
- * or no redis server is reachable. Connection is configured via the REDIS_HOST
- * and REDIS_PORT environment variables (defaults: 127.0.0.1:6379).
+ * dependencies). It is opt-in: it runs only when REDIS_HOST is set (port:
+ * REDIS_PORT, default 6379), so a local run never touches a redis it was not
+ * pointed at; it skips when REDIS_HOST is unset, the phpredis extension is
+ * missing or the server is not reachable. It deletes all keys under its prefix.
  */
 class RegistryTest extends TestCase
 {
@@ -47,7 +48,11 @@ class RegistryTest extends TestCase
             $this->markTestSkipped('phpredis extension not available');
         }
 
-        $host = getenv('REDIS_HOST') ?: '127.0.0.1';
+        $host = getenv('REDIS_HOST');
+        if (false === $host || '' === $host) {
+            $this->markTestSkipped('REDIS_HOST not set (the live redis test is opt-in)');
+        }
+
         $port = (int) (getenv('REDIS_PORT') ?: 6379);
 
         $redis = new Redis();

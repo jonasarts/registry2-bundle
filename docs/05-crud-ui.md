@@ -78,7 +78,11 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
   | String (`s`) | anything, including empty |
 
   An empty value is stored as an empty string (this is also how boolean
-  `false` is stored). The value is not trimmed.
+  `false` is stored). The value is not trimmed: surrounding whitespace is part
+  of a string, and a typed value with surrounding whitespace (`" 42"` for an
+  integer) is rejected. Browsers drop one line break at the very start of a
+  `<textarea>`, so a string that begins with a line break loses it when saved
+  through the form; write such values with the registry API.
 
 - The edit form shows the stored value so that saving it unchanged stores the
   same value: dates and times with date, time and UTC offset

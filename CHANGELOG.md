@@ -43,6 +43,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Tests: a test kernel (FrameworkBundle, DoctrineBundle on in-memory SQLite,
   Twig, Security) now covers the bundle wiring for both engines and the CRUD UI
   end to end (authentication, role check, create/edit/delete, CSRF, 404/405).
+  The live redis test is opt-in: it runs only when `REDIS_HOST` is set.
 
 ### Fixed
 
@@ -111,7 +112,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (saved on the current day). Both are now shown losslessly with date, time and
   UTC offset (ATOM, e.g. `2026-11-29T15:45:00+01:00`). The value field is no
   longer trimmed, so strings with leading or trailing whitespace survive an
-  unchanged save too.
+  unchanged save too; a typed value with surrounding whitespace (`" 42"` for
+  an integer) is now rejected instead of silently trimmed.
 
 ### Deprecated
 
