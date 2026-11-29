@@ -1,0 +1,8 @@
+# Same defaults as registry_defaults.yaml, for registry.globals.delimiter '|'
+# (TestKernel picks registry_defaults_<hex(delimiter)>.yaml for a non-default
+# delimiter). Paths are "<key><delimiter><name>".
+registry:
+    'app|theme': 'dark'
+    'app|count': '7'
+system:
+    'app|version': '2.0'

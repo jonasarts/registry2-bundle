@@ -26,9 +26,9 @@ use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
  */
 class DoctrineRegistry extends AbstractRegistry implements DoctrineRegistryInterface
 {
-    public function __construct(EntityManagerInterface $em, ?string $default_values_filename = null)
+    public function __construct(EntityManagerInterface $em, ?string $default_values_filename = null, string $delimiter = ':')
     {
-        parent::__construct($default_values_filename);
+        parent::__construct($default_values_filename, $delimiter);
 
         // create the engine
         $this->engine = new DoctrineRegistryEngine($em);

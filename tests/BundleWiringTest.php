@@ -79,6 +79,27 @@ final class BundleWiringTest extends BundleKernelTestCase
         $this->assertSame('2.0', $registry->systemRead('app', 'version', RegistryKeyType::STRING));
     }
 
+    /**
+     * The defaults file paths are "<key><delimiter><name>" with the configured
+     * delimiter (docs/01-install.md), for both engines.
+     */
+    public function testDefaultValuesFileUsesTheConfiguredDelimiter(): void
+    {
+        foreach (['doctrine', 'redis'] as $engine) {
+            self::ensureKernelShutdown();
+            self::bootKernel(['scenario' => ['engine' => $engine, 'delimiter' => '|']]);
+            if ('doctrine' === $engine) {
+                self::createSchema();
+            }
+
+            $registry = self::registry();
+
+            // tests/fixtures/registry_defaults_7c.yaml ('app|theme', 'app|version')
+            $this->assertSame('dark', $registry->registryRead(5, 'app', 'theme', RegistryKeyType::STRING), $engine);
+            $this->assertSame('2.0', $registry->systemRead('app', 'version', RegistryKeyType::STRING), $engine);
+        }
+    }
+
     public function testRedisEngineUsesTheConfiguredClientService(): void
     {
         self::bootKernel(['scenario' => ['engine' => 'redis']]);

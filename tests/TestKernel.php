@@ -119,7 +119,9 @@ final class TestKernel extends Kernel
         $container->extension('registry', [
             'engine' => $this->scenario['engine'],
             'globals' => [
-                'default_values' => __DIR__.'/fixtures/registry_defaults.yaml',
+                // The defaults file uses the configured delimiter in its paths.
+                'default_values' => __DIR__.'/fixtures/registry_defaults'
+                    .(':' === $this->scenario['delimiter'] ? '' : '_'.bin2hex($this->scenario['delimiter'])).'.yaml',
                 'delimiter' => $this->scenario['delimiter'],
             ],
             'redis' => ['client_service' => 'test.redis_client'],

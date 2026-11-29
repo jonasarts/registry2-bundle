@@ -27,7 +27,7 @@ class RedisRegistry extends AbstractRegistry implements RedisRegistryInterface
 {
     public function __construct(object $redis, string $registry_prefix, string $registry_delimiter, ?string $default_values_filename = null)
     {
-        parent::__construct($default_values_filename);
+        parent::__construct($default_values_filename, $registry_delimiter);
 
         // create the engine
         $this->engine = new RedisRegistryEngine($redis, $registry_prefix, $registry_delimiter);

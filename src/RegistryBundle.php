@@ -119,6 +119,7 @@ class RegistryBundle extends AbstractBundle
         $definition->setAutoconfigured(true);
         $definition->setArgument('$em', new Reference('doctrine.orm.entity_manager'));
         $definition->setArgument('$default_values_filename', '%registry.globals.default_values%');
+        $definition->setArgument('$delimiter', '%registry.globals.delimiter%');
 
         $container->setDefinition(DoctrineRegistry::class, $definition);
         $container->setAlias(RegistryInterface::class, DoctrineRegistry::class);

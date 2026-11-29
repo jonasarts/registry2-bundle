@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Registry;
 
 use DateTimeInterface;
+use InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use RuntimeException;
@@ -34,7 +35,7 @@ abstract class AbstractRegistry implements RegistryInterface
     /** @var array<string, array<string, scalar>> default key-name/value array */
     protected array $yaml = [];
 
-    /** field delimiter (used in yaml) */
+    /** field delimiter (registry.globals.delimiter): defaults-file paths "<key><delimiter><name>", not allowed in names */
     protected string $delimiter = ':';
 
     private function optimizeType(string|RegistryKeyType $type): RegistryKeyType
@@ -58,9 +59,19 @@ abstract class AbstractRegistry implements RegistryInterface
 
     /**
      * Constructor.
+     *
+     * @param string $delimiter registry.globals.delimiter (non-empty)
+     *
+     * @throws InvalidArgumentException when $delimiter is empty
      */
-    public function __construct(?string $default_values_filename = null)
+    public function __construct(?string $default_values_filename = null, string $delimiter = ':')
     {
+        if ('' === $delimiter) {
+            throw new InvalidArgumentException('delimiter must be non-empty');
+        }
+
+        $this->delimiter = $delimiter;
+
         if (is_string($default_values_filename) && file_exists($default_values_filename)) {
             $parsed = Yaml::parseFile($default_values_filename);
             if (is_array($parsed)) {
