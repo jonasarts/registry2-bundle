@@ -133,7 +133,13 @@ final class TestKernel extends Kernel
         ]);
 
         if ($ui) {
-            $container->extension('twig', ['default_path' => __DIR__.'/fixtures/templates']);
+            $container->extension('twig', [
+                'default_path' => __DIR__.'/fixtures/templates',
+                // No compiled-template cache: Twig's freshness check compares
+                // mtimes, so a template restored with an older mtime (git
+                // checkout/stash, a reverted mutation) would stay stale.
+                'cache' => false,
+            ]);
             $container->extension('security', [
                 'password_hashers' => [\Symfony\Component\Security\Core\User\InMemoryUser::class => 'plaintext'],
                 'providers' => ['users' => ['memory' => ['users' => [
