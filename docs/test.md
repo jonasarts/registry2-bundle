@@ -122,19 +122,21 @@ and scenario.
   edit require the form's CSRF token (422 otherwise), also when an application
   form type extension turns the `csrf_protection` default off for every form,
   and refuse to build when the application disabled form CSRF or a caller
-  passes `csrf_protection: false` (`LogicException`, both form types); invalid and unknown key references are
-  404 (GET and POST); a tampered edit POST writes only the key named in the
-  URL; empty or negative user ids, names containing the configured delimiter
-  (swept over `:`, `|`, `::` and both engines; `:` is an ordinary name
-  character with another delimiter), and values that do not match their type
-  (swept per type, incl. the edit form's pre-filled values) are form errors
-  (422) that write nothing. Entries whose name contains the delimiter (stored
-  directly in the fake redis or with DBAL, as before 8.2) are listed without
-  an edit link, edit is 404 on GET and POST, and delete works. Opening the edit form and saving it unchanged reads
-  back the identical value, swept per type (dates and times with a time of day on
-  fixed days, written as `DateTime` objects; `PHP_INT_MIN` / `PHP_INT_MAX`;
-  large, small and negative floats; booleans; strings with whitespace; arrays)
-  for registry and system keys with both engines.
+  passes `csrf_protection: false` (`LogicException`, both form types);
+  malformed and unknown key references are 404 on GET and on POST (with a valid
+  CSRF token) and write nothing; a tampered edit POST writes only the key named
+  in the URL; empty or negative user ids, names containing the configured
+  delimiter (swept over `:`, `|`, `::` and both engines; `:` is an ordinary
+  name character with another delimiter), and values that do not match their
+  type (swept per type, incl. `1e999` for floats and the edit form's pre-filled
+  values) are form errors (422) that write nothing. Entries whose name contains
+  the delimiter (stored directly in the fake redis or with DBAL, as before 8.2)
+  are listed without an edit link, edit is 404 on GET and POST, and delete
+  works. Opening the edit form and saving it unchanged reads back the identical
+  value, swept per type (dates and times with a time of day on fixed days,
+  written as `DateTime` objects; `PHP_INT_MIN` / `PHP_INT_MAX`; large, small
+  and negative floats; booleans; strings with whitespace; arrays) for registry
+  and system keys with both engines.
 
 ### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 
