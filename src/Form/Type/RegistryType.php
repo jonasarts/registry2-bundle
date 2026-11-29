@@ -62,13 +62,6 @@ class RegistryType extends AbstractType
                     new NotNull(),
                     new PositiveOrZero(),
                 ],
-                // An empty field submits null; leave the property unset and let
-                // NotNull report it instead of failing in setUserId(int).
-                'setter' => static function (RegistryKey $registryKey, ?int $userId): void {
-                    if (null !== $userId) {
-                        $registryKey->setUserId($userId);
-                    }
-                },
                 'required' => true,
                 'disabled' => $read_only,
             ])
