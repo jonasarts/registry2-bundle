@@ -13,6 +13,8 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Tests;
 
+use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
+use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use PHPUnit\Framework\TestCase;
@@ -171,5 +173,50 @@ class RegistryTest extends TestCase
         $this->registry->registryDelete($userA, 'key', 'big', RegistryKeyType::STRING);
         $this->assertFalse($this->registry->registryExists($userA, 'key', 'big', RegistryKeyType::STRING));
         $this->assertSame('b', $this->registry->registryRead($userB, 'key', 'big', RegistryKeyType::STRING));
+    }
+
+    /**
+     * A prefix and a key that contain the delimiter (here the default ':')
+     * round-trip through the listings against a real server: the listing
+     * splits user id and key correctly, and deleting the listed entry removes
+     * exactly that entry.
+     */
+    public function testPrefixAndKeyContainingTheDelimiterRoundTripThroughTheListings(): void
+    {
+        // like 'my:app'; kept under this test's own prefix
+        $prefix = self::PREFIX.':my:app';
+        $flush = function () use ($prefix): void {
+            /** @var array<int, string> $keys */
+            $keys = $this->redis->keys($prefix.':*');
+            foreach ($keys as $key) {
+                $this->redis->del($key);
+            }
+        };
+
+        $flush();
+
+        try {
+            $registry = new RedisRegistry($this->redis, $prefix, ':');
+            $key = 'a:b:'.self::USER;
+
+            $this->assertTrue($registry->registryWrite(self::USER, $key, 'n', RegistryKeyType::STRING, 'r'));
+            $this->assertTrue($registry->systemWrite($key, 'n', RegistryKeyType::INTEGER, 7));
+
+            $all = $registry->registryAll();
+            $this->assertCount(1, $all);
+            $this->assertInstanceOf(RegistryKeyInterface::class, $all[0]);
+            $this->assertSame([self::USER, $key, 'n', RegistryKeyType::STRING, 'r'], [$all[0]->getUserId(), $all[0]->getKey(), $all[0]->getName(), $all[0]->getType(), $all[0]->getValue()]);
+            $this->assertTrue($registry->registryDelete($all[0]->getUserId(), $all[0]->getKey(), $all[0]->getName(), $all[0]->getType()));
+            $this->assertSame([], $registry->registryAll());
+
+            $all = $registry->systemAll();
+            $this->assertCount(1, $all);
+            $this->assertInstanceOf(SystemKeyInterface::class, $all[0]);
+            $this->assertSame([$key, 'n', RegistryKeyType::INTEGER, '7'], [$all[0]->getKey(), $all[0]->getName(), $all[0]->getType(), $all[0]->getValue()]);
+            $this->assertTrue($registry->systemDelete($all[0]->getKey(), $all[0]->getName(), $all[0]->getType()));
+            $this->assertSame([], $registry->systemAll());
+        } finally {
+            $flush();
+        }
     }
 }
