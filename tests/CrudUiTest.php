@@ -307,20 +307,41 @@ final class CrudUiTest extends BundleKernelTestCase
         $this->assertSame('', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
     }
 
+    /**
+     * A malformed key reference is 404 on GET and on POST (with a valid CSRF
+     * token, so the form itself would accept the submission), and the POST
+     * writes nothing.
+     */
     public function testInvalidKeyReferencesAreNotFound(): void
     {
         $client = $this->client();
+        $registry = self::registry();
+        $registry->registryWrite(1, 'app', 'theme', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('app', 'version', RegistryKeyType::STRING, 'blue');
+
+        $crawler = $client->request('GET', '/registry/edit?user_id=1&key=app&name=theme&type=s');
+        $tokens = ['registry' => $crawler->filter('input[name="registry[_token]"]')->attr('value')];
+        $crawler = $client->request('GET', '/system/edit?key=app&name=version&type=s');
+        $tokens['system'] = $crawler->filter('input[name="system[_token]"]')->attr('value');
 
         foreach ([
-            '/registry/edit',
-            '/registry/edit?user_id=1&key=app&name=theme&type=zz',
-            '/registry/edit?user_id=1&key=&name=theme&type=s',
-            '/system/edit?key=app&name=&type=s',
-            '/system/edit?key=app&name=version&type=zz',
-        ] as $uri) {
+            ['/registry/edit', 'registry'],
+            ['/registry/edit?user_id=1&key=app&name=theme&type=zz', 'registry'],
+            ['/registry/edit?user_id=1&key=&name=theme&type=s', 'registry'],
+            ['/system/edit?key=app&name=&type=s', 'system'],
+            ['/system/edit?key=app&name=version&type=zz', 'system'],
+        ] as [$uri, $form]) {
             $client->request('GET', $uri);
-            $this->assertSame(404, $client->getResponse()->getStatusCode(), $uri);
+            $this->assertSame(404, $client->getResponse()->getStatusCode(), 'GET '.$uri);
+
+            $client->request('POST', $uri, [$form => ['value' => 'changed', '_token' => $tokens[$form]]]);
+            $this->assertSame(404, $client->getResponse()->getStatusCode(), 'POST '.$uri);
         }
+
+        $this->assertCount(1, $registry->registryAll());
+        $this->assertSame('blue', $registry->registryRead(1, 'app', 'theme', RegistryKeyType::STRING));
+        $this->assertCount(1, $registry->systemAll());
+        $this->assertSame('blue', $registry->systemRead('app', 'version', RegistryKeyType::STRING));
     }
 
     /**
