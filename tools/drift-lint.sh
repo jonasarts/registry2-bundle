@@ -81,6 +81,9 @@ REQUIRED_PHP=">=8.3"
 # Documented per-bundle deviations from REQUIRED_PHP: "bundle|constraint".
 # tcpdf2-bundle: deliberate, documented in its CLAUDE.md (tc-lib-pdf supports
 # PHP 8.2); decided by the maintainer on 2026-11-29.
+# Newest PHP in the CI matrix: the upper end of PHPStan's phpVersion range.
+PHPSTAN_MAX=80500
+
 PHP_OVERRIDES=(
   "tcpdf2-bundle|>=8.2"
 )
@@ -225,8 +228,15 @@ for b in "${BUNDLES[@]}"; do
     phpstan_min="${ver/./0}00"           # 80300
     grep -qE "withPhpSets\($set_name:[[:space:]]*true\)" "$dir/rector.php" 2>/dev/null \
       || note "rector.php: withPhpSets($set_name: true) expected for PHP $want_php"
-    grep -qE "phpVersion:[[:space:]]*$phpstan_min|min:[[:space:]]*$phpstan_min" "$dir/phpstan.dist.neon" 2>/dev/null \
-      || note "phpstan.dist.neon: phpVersion (min) $phpstan_min expected for PHP $want_php"
+    # PHPStan analyses the whole supported range (floor .. newest CI PHP), so
+    # syntax newer than the floor is reported: phpVersion: {min: .., max: ..}.
+    grep -qE "^[[:space:]]+min:[[:space:]]*$phpstan_min[[:space:]]*$" "$dir/phpstan.dist.neon" 2>/dev/null \
+      && grep -qE "^[[:space:]]+max:[[:space:]]*$PHPSTAN_MAX[[:space:]]*$" "$dir/phpstan.dist.neon" 2>/dev/null \
+      || note "phpstan.dist.neon: phpVersion range {min: $phpstan_min, max: $PHPSTAN_MAX} expected for PHP $want_php"
+    # Changelog: after a release the top section is an (empty) Unreleased again.
+    first_section="$(grep -m1 '^## \[' "$dir/CHANGELOG.md" 2>/dev/null)"
+    [ "$first_section" = "## [Unreleased]" ] \
+      || note "CHANGELOG.md: top section must be '## [Unreleased]' (found '$first_section')"
     # Pinned dev-tool versions.
     for entry in "${REQUIRED_DEV[@]}"; do
       pkg="${entry%%=*}"
