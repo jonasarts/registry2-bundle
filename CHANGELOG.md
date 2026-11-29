@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Potentially breaking** (security fixes, see *Fixed* and *Security*):
+
+- The CRUD UI new/edit forms throw a `LogicException` when the application
+  disabled CSRF for forms (`framework.form.csrf_protection: false`), instead of
+  accepting POSTs without a token. Enable form CSRF protection to keep the UI.
+- Invalid CRUD UI submissions answer HTTP 422 instead of 200; editing an unknown
+  key answers 404.
+- `registryWrite()` / `systemWrite()` throw an `InvalidArgumentException` for a
+  name containing the configured delimiter (with the Redis engine also for a
+  delimiter other than `:`).
+- With a non-default `globals.delimiter`, the defaults file is now read with
+  that delimiter (as documented); a file that still uses `:` with another
+  delimiter configured has to be migrated.
+
 ### Changed
 
 - Minimum PHP version lowered from 8.4 to 8.3. On PHP 8.3 Composer resolves
@@ -65,6 +79,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   500; it is now a form error. The controllers receive
   `registry.globals.delimiter` (new optional constructor argument `$delimiter`)
   and pass it to the form types (new option `name_delimiters`).
+- Defaults file: its paths were always split at `:`, although they are
+  documented as `<key><delimiter><name>` with the configured
+  `globals.delimiter`; with any other delimiter no default was found (both
+  engines). `AbstractRegistry`, `DoctrineRegistry` and `RedisRegistry` now use the
+  configured delimiter (new optional constructor argument `$delimiter` on
+  `AbstractRegistry` / `DoctrineRegistry`).
 - CRUD UI: the value was not checked against the type, so e.g. `abc` was saved
   as an integer and read back as `0`. The forms now accept only values the
   registry reads back as their type: an integer literal (`i`), a number (`f`),
