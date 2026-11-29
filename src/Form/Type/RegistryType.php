@@ -41,7 +41,7 @@ class RegistryType extends AbstractType
     use TypedValueValidation;
 
     /**
-     * @param array{mode: 'new'|'edit'|null, name_delimiters: list<non-empty-string>, csrf_protection?: bool, csrf_token_manager?: object} $options
+     * @param array{mode: 'new'|'edit'|null, name_delimiter: non-empty-string, csrf_protection?: bool, csrf_token_manager?: object} $options
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
@@ -84,16 +84,14 @@ class RegistryType extends AbstractType
                 'constraints' => [
                     new NotBlank(),
                     new Length(max: 255),
-                    // The registry keeps "<key>:<name>" paths and the redis
-                    // engine "<name><delimiter><type>" fields: a name must not
-                    // contain either delimiter (the registry would throw).
+                    // The registry rejects a name containing the configured
+                    // delimiter (registry.globals.delimiter): the defaults file
+                    // uses "<key><delimiter><name>" paths and the redis engine
+                    // "<name><delimiter><type>" fields. Any other character,
+                    // including ':' with another delimiter, is allowed.
                     new Callback(static function (mixed $name, ExecutionContextInterface $context) use ($options): void {
-                        foreach ($options['name_delimiters'] as $delimiter) {
-                            if (is_string($name) && str_contains($name, $delimiter)) {
-                                $context->addViolation(sprintf('The name must not contain "%s".', $delimiter));
-
-                                return;
-                            }
+                        if (is_string($name) && str_contains($name, $options['name_delimiter'])) {
+                            $context->addViolation(sprintf('The name must not contain "%s".', $options['name_delimiter']));
                         }
                     }),
                 ],
@@ -134,11 +132,12 @@ class RegistryType extends AbstractType
         $resolver->setDefaults([
             'data_class' => RegistryKey::class,
             'mode' => null,
-            // delimiters a name must not contain; the controllers pass ':' and
-            // the configured registry.globals.delimiter
-            'name_delimiters' => [':'],
+            // the delimiter a name must not contain; the controllers pass the
+            // configured registry.globals.delimiter
+            'name_delimiter' => ':',
         ]);
-        $resolver->setAllowedTypes('name_delimiters', 'string[]');
+        $resolver->setAllowedTypes('name_delimiter', 'string');
+        $resolver->setAllowedValues('name_delimiter', static fn (string $delimiter): bool => '' !== $delimiter);
 
         // CSRF protection must not depend on the application's form defaults.
         // Without the CSRF form extension (framework.form.csrf_protection:

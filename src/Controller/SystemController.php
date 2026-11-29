@@ -68,7 +68,7 @@ class SystemController extends AbstractController
 
         $entity = new SysKey();
 
-        $form = $this->createForm(SystemType::class, $entity, ['mode' => 'new', 'name_delimiters' => $this->nameDelimiters()]);
+        $form = $this->createForm(SystemType::class, $entity, ['mode' => 'new', 'name_delimiter' => $this->delimiter]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -127,7 +127,7 @@ class SystemController extends AbstractController
             $entity->setValue($this->valueToString($type, $this->registry->systemRead($key, $name, $type)));
         }
 
-        $form = $this->createForm(SystemType::class, $entity, ['mode' => 'edit', 'name_delimiters' => $this->nameDelimiters()]);
+        $form = $this->createForm(SystemType::class, $entity, ['mode' => 'edit', 'name_delimiter' => $this->delimiter]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -178,17 +178,6 @@ class SystemController extends AbstractController
     private function delete(string $key, string $name, RegistryKeyType $type): bool
     {
         return $this->registry->systemDelete($key, $name, $type);
-    }
-
-    /**
-     * Delimiters a name must not contain: the registry's own ':' and the
-     * configured registry.globals.delimiter (used by the redis engine).
-     *
-     * @return list<string>
-     */
-    private function nameDelimiters(): array
-    {
-        return array_values(array_unique([':', $this->delimiter]));
     }
 
     private function write(string $key, string $name, RegistryKeyType $type, mixed $value): bool

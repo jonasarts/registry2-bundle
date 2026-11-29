@@ -36,16 +36,23 @@ registry:
 
 ## Names and the delimiter
 
-A **name** must not contain `:` (the registry rejects it with a
-`RuntimeException`) and, with the Redis engine, not the configured
-`globals.delimiter` either (`InvalidArgumentException`): the Redis engine stores
-each value in a hash field `<name><delimiter><type>`. A **key** may contain the
-delimiter. The CRUD UI reports both cases as a form error.
+A **name** must not contain the configured `globals.delimiter` (default `:`):
+the defaults file uses `<key><delimiter><name>` paths and the Redis engine
+stores each value in a hash field `<name><delimiter><type>`. The rule is the
+same for both engines: `registryWrite()` / `systemWrite()` throw a
+`RuntimeException` ("delimiter is not allowed in name") and write nothing. Any
+other character is allowed — with `delimiter: '|'`, `a:b` is a valid name and
+`a|b` is not. A **key** may contain the delimiter. The CRUD UI reports such a
+name as a form error.
+
+Changing the delimiter changes which names are valid. Entries whose name
+contains the configured delimiter (stored before 8.2, or before the delimiter
+was changed) are still read, listed by `registryAll()` / `systemAll()` and
+deleted correctly.
 
 Redis fields that do not end in `<delimiter><type>` (for example written by
 another client) are skipped by `registryAll()` / `systemAll()` instead of
-breaking the listing; names that contain the delimiter and were stored before
-this check are listed and deleted correctly.
+breaking the listing.
 
 ## Using the Redis engine
 

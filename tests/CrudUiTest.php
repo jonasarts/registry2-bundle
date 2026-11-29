@@ -360,74 +360,90 @@ final class CrudUiTest extends BundleKernelTestCase
     }
 
     /**
-     * A name containing ':' (the registry's own delimiter) or the configured
-     * delimiter is a form error on new, for registry and system keys, with
-     * both engines; nothing is written. A key may contain the delimiter.
+     * The UI applies the registry's name rule: a name containing the configured
+     * delimiter is a form error on new (422, nothing written), any other name
+     * (including one with ':' when another delimiter is configured) is saved;
+     * a key may contain the delimiter. Swept over delimiters and engines, for
+     * registry and system keys.
      */
-    public function testNewRejectsANameContainingADelimiter(): void
+    public function testNewRejectsOnlyANameContainingTheConfiguredDelimiter(): void
     {
-        foreach ([['doctrine', ':'], ['redis', ':'], ['redis', '|'], ['redis', '::']] as [$engine, $delimiter]) {
-            self::ensureKernelShutdown();
-            $client = $this->client('admin', $engine, $delimiter);
-            $registry = self::registry();
+        foreach ([':', '|', '::'] as $delimiter) {
+            foreach (['doctrine', 'redis'] as $engine) {
+                self::ensureKernelShutdown();
+                $client = $this->client('admin', $engine, $delimiter);
+                $registry = self::registry();
 
-            $names = array_values(array_unique(['a:b', ':', 'a'.$delimiter.'b', $delimiter.'s', 'a'.$delimiter]));
-            foreach ($names as $name) {
-                $context = sprintf('engine %s, delimiter "%s", name "%s"', $engine, $delimiter, $name);
-                $error = sprintf('The name must not contain &quot;%s&quot;.', str_contains($name, ':') ? ':' : $delimiter);
+                $names = BundleWiringTest::nameCandidates($delimiter);
+                foreach ($names as $name) {
+                    $context = sprintf('engine %s, delimiter "%s", name "%s"', $engine, $delimiter, $name);
+                    $rejected = str_contains($name, $delimiter);
 
+                    $crawler = $client->request('GET', '/registry/new');
+                    $client->submit($crawler->selectButton('Save')->form([
+                        'registry[user_id]' => '3',
+                        'registry[key]' => 'app',
+                        'registry[name]' => $name,
+                        'registry[type]' => RegistryKeyType::STRING->value,
+                        'registry[value]' => 'x',
+                    ]));
+                    $this->assertNameRuleResponse($client, $rejected, $delimiter, '/registry/', 'registry: '.$context);
+                    $this->assertSame($rejected ? false : 'x', $registry->registryRead(3, 'app', $name, RegistryKeyType::STRING) ?? false, 'registry: '.$context);
+
+                    $crawler = $client->request('GET', '/system/new');
+                    $client->submit($crawler->selectButton('Save')->form([
+                        'system[key]' => 'app',
+                        'system[name]' => $name,
+                        'system[type]' => RegistryKeyType::STRING->value,
+                        'system[value]' => 'x',
+                    ]));
+                    $this->assertNameRuleResponse($client, $rejected, $delimiter, '/system/', 'system: '.$context);
+                    $this->assertSame($rejected ? false : 'x', $registry->systemRead('app', $name, RegistryKeyType::STRING) ?? false, 'system: '.$context);
+                }
+
+                $this->assertCount(\count(array_filter($names, static fn (string $n): bool => !str_contains($n, $delimiter))), $registry->registryAll(), $engine.' '.$delimiter);
+                $this->assertCount(\count($registry->registryAll()), $registry->systemAll(), $engine.' '.$delimiter);
+
+                $key = 'x'.$delimiter.'y';
                 $crawler = $client->request('GET', '/registry/new');
                 $client->submit($crawler->selectButton('Save')->form([
                     'registry[user_id]' => '3',
-                    'registry[key]' => 'app',
-                    'registry[name]' => $name,
+                    'registry[key]' => $key,
+                    'registry[name]' => 'n',
                     'registry[type]' => RegistryKeyType::STRING->value,
                     'registry[value]' => 'x',
                 ]));
-                $this->assertResponseStatusCodeSame(422, $context);
-                $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), $context);
+                $this->assertResponseRedirects('/registry/');
+                $this->assertSame('x', $registry->registryRead(3, $key, 'n', RegistryKeyType::STRING));
 
                 $crawler = $client->request('GET', '/system/new');
                 $client->submit($crawler->selectButton('Save')->form([
-                    'system[key]' => 'app',
-                    'system[name]' => $name,
+                    'system[key]' => $key,
+                    'system[name]' => 'n',
                     'system[type]' => RegistryKeyType::STRING->value,
                     'system[value]' => 'x',
                 ]));
-                $this->assertResponseStatusCodeSame(422, $context);
-                $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), $context);
+                $this->assertResponseRedirects('/system/');
+                $this->assertSame('x', $registry->systemRead($key, 'n', RegistryKeyType::STRING));
+
+                // and the list views show them
+                $client->request('GET', '/registry/');
+                $this->assertResponseIsSuccessful();
+                $client->request('GET', '/system/');
+                $this->assertResponseIsSuccessful();
             }
+        }
+    }
 
-            $this->assertSame([], $registry->registryAll(), $engine.' '.$delimiter);
-            $this->assertSame([], $registry->systemAll(), $engine.' '.$delimiter);
-
-            $key = 'x'.$delimiter.'y';
-            $crawler = $client->request('GET', '/registry/new');
-            $client->submit($crawler->selectButton('Save')->form([
-                'registry[user_id]' => '3',
-                'registry[key]' => $key,
-                'registry[name]' => 'n',
-                'registry[type]' => RegistryKeyType::STRING->value,
-                'registry[value]' => 'x',
-            ]));
-            $this->assertResponseRedirects('/registry/');
-            $this->assertSame('x', $registry->registryRead(3, $key, 'n', RegistryKeyType::STRING));
-
-            $crawler = $client->request('GET', '/system/new');
-            $client->submit($crawler->selectButton('Save')->form([
-                'system[key]' => $key,
-                'system[name]' => 'n',
-                'system[type]' => RegistryKeyType::STRING->value,
-                'system[value]' => 'x',
-            ]));
-            $this->assertResponseRedirects('/system/');
-            $this->assertSame('x', $registry->systemRead($key, 'n', RegistryKeyType::STRING));
-
-            // and the list views show them
-            $client->request('GET', '/registry/');
-            $this->assertResponseIsSuccessful();
-            $client->request('GET', '/system/');
-            $this->assertResponseIsSuccessful();
+    private function assertNameRuleResponse(KernelBrowser $client, bool $rejected, string $delimiter, string $index, string $context): void
+    {
+        $error = sprintf('The name must not contain &quot;%s&quot;.', $delimiter);
+        if ($rejected) {
+            $this->assertSame(422, $client->getResponse()->getStatusCode(), $context);
+            $this->assertStringContainsString($error, (string) $client->getResponse()->getContent(), $context);
+        } else {
+            $this->assertSame(302, $client->getResponse()->getStatusCode(), $context);
+            $this->assertResponseRedirects($index, null, $context);
         }
     }
 

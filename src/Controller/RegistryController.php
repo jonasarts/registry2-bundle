@@ -68,7 +68,7 @@ class RegistryController extends AbstractController
 
         $entity = new RegKey();
 
-        $form = $this->createForm(RegistryType::class, $entity, ['mode' => 'new', 'name_delimiters' => $this->nameDelimiters()]);
+        $form = $this->createForm(RegistryType::class, $entity, ['mode' => 'new', 'name_delimiter' => $this->delimiter]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -129,7 +129,7 @@ class RegistryController extends AbstractController
             $entity->setValue($this->valueToString($type, $this->registry->registryRead($userId, $key, $name, $type)));
         }
 
-        $form = $this->createForm(RegistryType::class, $entity, ['mode' => 'edit', 'name_delimiters' => $this->nameDelimiters()]);
+        $form = $this->createForm(RegistryType::class, $entity, ['mode' => 'edit', 'name_delimiter' => $this->delimiter]);
         $form->handleRequest($request);
 
         if ($form->isSubmitted() && $form->isValid()) {
@@ -181,17 +181,6 @@ class RegistryController extends AbstractController
     private function delete(int $userid, string $key, string $name, RegistryKeyType $type): bool
     {
         return $this->registry->registryDelete($userid, $key, $name, $type);
-    }
-
-    /**
-     * Delimiters a name must not contain: the registry's own ':' and the
-     * configured registry.globals.delimiter (used by the redis engine).
-     *
-     * @return list<string>
-     */
-    private function nameDelimiters(): array
-    {
-        return array_values(array_unique([':', $this->delimiter]));
     }
 
     private function write(int $userid, string $key, string $name, RegistryKeyType $type, mixed $value): bool

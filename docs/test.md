@@ -109,7 +109,11 @@ and scenario.
   read / delete work through it (incl. `PHP_INT_MAX` user ids), the defaults
   file is the last fallback, the Redis engine uses the configured client
   service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
-  are off by default; both engines reject `:` in names and accept it in keys.
+  are off by default; swept over delimiters (`:`, `|`, `::`) and both engines,
+  a name containing the configured delimiter is rejected with the facade's
+  `RuntimeException` (exact class and message) and nothing is written, any
+  other name (incl. `:` with another delimiter) and a key containing the
+  delimiter round-trip through write, read, listing and delete.
 - `CrudUiTest` — `registry.ui.enabled: true` with the documented route import:
   anonymous requests get 401, users without the configured role 403; the admin
   creates, edits and deletes registry and system keys through the forms; delete
@@ -117,11 +121,12 @@ and scenario.
   edit require the form's CSRF token (422 otherwise) and refuse to build when
   the application disabled form CSRF; invalid and unknown key references are
   404 (GET and POST); a tampered edit POST writes only the key named in the
-  URL; empty or negative user ids, names containing `:` or the configured
-  delimiter (Doctrine and Redis engine), and values that do not match their
-  type (swept per type, incl. the edit form's pre-filled values) are form
-  errors (422) that write nothing. Opening the edit form and saving it unchanged reads back
-  the identical value, swept per type (dates and times with a time of day on
+  URL; empty or negative user ids, names containing the configured delimiter
+  (swept over `:`, `|`, `::` and both engines; `:` is an ordinary name
+  character with another delimiter), and values that do not match their type
+  (swept per type, incl. the edit form's pre-filled values) are form errors
+  (422) that write nothing. Opening the edit form and saving it unchanged reads
+  back the identical value, swept per type (dates and times with a time of day on
   fixed days, written as `DateTime` objects; `PHP_INT_MIN` / `PHP_INT_MAX`;
   large, small and negative floats; booleans; strings with whitespace; arrays)
   for registry and system keys with both engines.

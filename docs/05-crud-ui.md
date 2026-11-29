@@ -60,8 +60,9 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
 ## Validation
 
 - The user id is required and must be `>= 0`.
-- A name must not contain `:` or the configured `registry.globals.delimiter`
-  (see [configuration](02-configuration.md#names-and-the-delimiter)); a key may.
+- A name must not contain the configured `registry.globals.delimiter`
+  (default `:`, see [configuration](02-configuration.md#names-and-the-delimiter));
+  a key may.
 - The value must match the type, i.e. read back as that type:
 
   | Type | Accepted values |

@@ -54,8 +54,9 @@ class RedisRegistryEngine implements RegistryEngineInterface
 
     /**
      * A name must not contain the delimiter, so a field stays readable as
-     * "<name><delimiter><type>" by any client (the same rule as the registry
-     * facade applies to its ':' delimiter).
+     * "<name><delimiter><type>" by any client. The registry facade applies the
+     * same rule first (RuntimeException); this is the safeguard for direct
+     * engine use.
      */
     private function assertWritableName(string $name): void
     {

@@ -25,6 +25,7 @@ use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use RuntimeException;
+use Throwable;
 
 /**
  * Stage 1: the bundle in a real, compiled container (FrameworkBundle,
@@ -134,60 +135,101 @@ final class BundleWiringTest extends BundleKernelTestCase
     }
 
     /**
-     * Both engines behave the same through the service: a name containing ':'
-     * is rejected and nothing is written; a key containing ':' round-trips
-     * through write, read, the listing and delete.
+     * Names that do or do not contain the configured delimiter: ':' is only
+     * special while it is the delimiter.
+     *
+     * @return list<string>
      */
-    public function testBothEnginesRejectADelimiterInNamesAndAcceptItInKeys(): void
+    public static function nameCandidates(string $delimiter): array
     {
-        foreach (['doctrine', 'redis'] as $engine) {
-            self::ensureKernelShutdown();
-            self::bootKernel(['scenario' => ['engine' => $engine]]);
-            if ('doctrine' === $engine) {
-                self::createSchema();
-            }
+        return array_values(array_unique([
+            'a:b', ':', 'a:', ':a', 'a:s', 'a::b', '::', 'a|b', '|', 'a|s', 'plain',
+            'a'.$delimiter.'b', $delimiter, 'a'.$delimiter, $delimiter.'a', 'a'.$delimiter.'s',
+        ]));
+    }
 
-            $registry = self::registry();
+    /**
+     * Both engines apply the same rule through the service (the facade): a
+     * name containing the configured delimiter is rejected with the facade's
+     * RuntimeException (as in 8.1) and nothing is written; every other name,
+     * including one with ':' when another delimiter is configured, round-trips
+     * through write, read, the listing and delete; a key containing the
+     * delimiter round-trips too. Swept over delimiters and engines.
+     */
+    public function testBothEnginesRejectOnlyTheConfiguredDelimiterInNamesAndAcceptItInKeys(): void
+    {
+        foreach ([':', '|', '::'] as $delimiter) {
+            foreach (['doctrine', 'redis'] as $engine) {
+                self::ensureKernelShutdown();
+                self::bootKernel(['scenario' => ['engine' => $engine, 'delimiter' => $delimiter]]);
+                if ('doctrine' === $engine) {
+                    self::createSchema();
+                }
 
-            foreach (['a:b', ':', 'a:', ':a', 'a:s'] as $name) {
-                foreach ([
-                    'registryWrite' => static fn (RegistryInterface $r): bool => $r->registryWrite(1, 'app', $name, RegistryKeyType::STRING, 'x'),
-                    'systemWrite' => static fn (RegistryInterface $r): bool => $r->systemWrite('app', $name, RegistryKeyType::STRING, 'x'),
-                ] as $method => $write) {
-                    $context = sprintf('%s engine, %s("%s")', $engine, $method, $name);
-                    try {
-                        $write($registry);
-                        $this->fail($context.' was not rejected');
-                    } catch (RuntimeException $e) {
-                        $this->assertSame('delimiter is not allowed in name', $e->getMessage(), $context);
+                $registry = self::registry();
+                $accepted = 0;
+
+                foreach (self::nameCandidates($delimiter) as $name) {
+                    $context = sprintf('%s engine, delimiter "%s", name "%s"', $engine, $delimiter, $name);
+
+                    if (str_contains($name, $delimiter)) {
+                        foreach ([
+                            'registryWrite' => static fn (RegistryInterface $r): bool => $r->registryWrite(1, 'app', $name, RegistryKeyType::STRING, 'x'),
+                            'systemWrite' => static fn (RegistryInterface $r): bool => $r->systemWrite('app', $name, RegistryKeyType::STRING, 'x'),
+                        ] as $method => $write) {
+                            $thrown = null;
+
+                            try {
+                                $write($registry);
+                            } catch (Throwable $e) {
+                                $thrown = $e;
+                            }
+
+                            // exactly the facade's exception (as in 8.1), not an engine's
+                            $this->assertInstanceOf(Throwable::class, $thrown, $context.': '.$method.' was not rejected');
+                            $this->assertSame(RuntimeException::class, $thrown::class, $context.': '.$method);
+                            $this->assertSame('delimiter is not allowed in name', $thrown->getMessage(), $context.': '.$method);
+                        }
+
+                        $this->assertSame([], $registry->registryAll(), $context);
+                        $this->assertSame([], $registry->systemAll(), $context);
+
+                        continue;
                     }
+
+                    ++$accepted;
+                    $this->assertKeyRoundTrips($registry, 'app', $name, $context);
+                }
+
+                // ':' is an ordinary character in names unless it is (part of) the delimiter
+                $this->assertGreaterThanOrEqual(':' === $delimiter ? 4 : 5, $accepted, $engine.' '.$delimiter);
+
+                foreach (['x'.$delimiter.'y', $delimiter, 'x'.$delimiter.'s', $delimiter.'x'] as $key) {
+                    $this->assertKeyRoundTrips($registry, $key, 'n', sprintf('%s engine, delimiter "%s", key "%s"', $engine, $delimiter, $key));
                 }
             }
-
-            $this->assertSame([], $registry->registryAll(), $engine);
-            $this->assertSame([], $registry->systemAll(), $engine);
-
-            foreach (['x:y', ':', 'x:s'] as $key) {
-                $context = sprintf('%s engine, key "%s"', $engine, $key);
-                $this->assertTrue($registry->registryWrite(1, $key, 'n', RegistryKeyType::STRING, 'v'), $context);
-                $this->assertTrue($registry->systemWrite($key, 'n', RegistryKeyType::STRING, 'v'), $context);
-                $this->assertSame('v', $registry->registryRead(1, $key, 'n', RegistryKeyType::STRING), $context);
-                $this->assertSame('v', $registry->systemRead($key, 'n', RegistryKeyType::STRING), $context);
-
-                $all = $registry->registryAll();
-                $this->assertCount(1, $all, $context);
-                $this->assertInstanceOf(RegistryKeyInterface::class, $all[0]);
-                $this->assertSame([1, $key, 'n', RegistryKeyType::STRING], [$all[0]->getUserId(), $all[0]->getKey(), $all[0]->getName(), $all[0]->getType()], $context);
-                $all = $registry->systemAll();
-                $this->assertCount(1, $all, $context);
-                $this->assertInstanceOf(SystemKeyInterface::class, $all[0]);
-                $this->assertSame([$key, 'n', RegistryKeyType::STRING], [$all[0]->getKey(), $all[0]->getName(), $all[0]->getType()], $context);
-
-                $this->assertTrue($registry->registryDelete(1, $key, 'n', RegistryKeyType::STRING), $context);
-                $this->assertTrue($registry->systemDelete($key, 'n', RegistryKeyType::STRING), $context);
-                $this->assertSame([], $registry->registryAll(), $context);
-                $this->assertSame([], $registry->systemAll(), $context);
-            }
         }
+    }
+
+    private function assertKeyRoundTrips(RegistryInterface $registry, string $key, string $name, string $context): void
+    {
+        $this->assertTrue($registry->registryWrite(1, $key, $name, RegistryKeyType::STRING, 'v'), $context);
+        $this->assertTrue($registry->systemWrite($key, $name, RegistryKeyType::STRING, 'v'), $context);
+        $this->assertSame('v', $registry->registryRead(1, $key, $name, RegistryKeyType::STRING), $context);
+        $this->assertSame('v', $registry->systemRead($key, $name, RegistryKeyType::STRING), $context);
+
+        $all = $registry->registryAll();
+        $this->assertCount(1, $all, $context);
+        $this->assertInstanceOf(RegistryKeyInterface::class, $all[0]);
+        $this->assertSame([1, $key, $name, RegistryKeyType::STRING], [$all[0]->getUserId(), $all[0]->getKey(), $all[0]->getName(), $all[0]->getType()], $context);
+        $all = $registry->systemAll();
+        $this->assertCount(1, $all, $context);
+        $this->assertInstanceOf(SystemKeyInterface::class, $all[0]);
+        $this->assertSame([$key, $name, RegistryKeyType::STRING], [$all[0]->getKey(), $all[0]->getName(), $all[0]->getType()], $context);
+
+        $this->assertTrue($registry->registryDelete(1, $key, $name, RegistryKeyType::STRING), $context);
+        $this->assertTrue($registry->systemDelete($key, $name, RegistryKeyType::STRING), $context);
+        $this->assertSame([], $registry->registryAll(), $context);
+        $this->assertSame([], $registry->systemAll(), $context);
     }
 }
