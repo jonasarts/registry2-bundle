@@ -442,7 +442,7 @@ final class CrudUiTest extends BundleKernelTestCase
     {
         return [
             RegistryKeyType::INTEGER->value => [['0', '-5', '42', '+7', (string) \PHP_INT_MAX], ['', 'abc', '1.5', '1e3', '99999999999999999999']],
-            RegistryKeyType::FLOAT->value => [['0', '1.5', '-2', '1e3'], ['', 'abc', '1,5']],
+            RegistryKeyType::FLOAT->value => [['0', '1.5', '-2', '1e3', '1.7976931348623157e308', '-1e-320'], ['', 'abc', '1,5', '1e999', '-1e999', '1e309', 'INF', 'NAN']],
             RegistryKeyType::BOOLEAN->value => [['', '0', '1'], ['true', 'false', 'yes', '2']],
             RegistryKeyType::DATE->value => [['2026-11-29', 'tomorrow', '1764374400'], ['', 'not a date', '2026-13-45']],
             RegistryKeyType::TIME->value => [['12:30:00', '1764374400'], ['', '25:99', 'abc']],

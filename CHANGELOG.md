@@ -89,7 +89,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `AbstractRegistry` / `DoctrineRegistry`).
 - CRUD UI: the value was not checked against the type, so e.g. `abc` was saved
   as an integer and read back as `0`. The forms now accept only values the
-  registry reads back as their type: an integer literal (`i`), a number (`f`),
+  registry reads back as their type: an integer literal (`i`), a finite number
+  (`f`; `1e999` would be read back as `INF`),
   `1`, `0` or empty (`b`), a unix timestamp or a `strtotime()` string (`d`,
   `t`), a JSON array or object (`a`); strings are unchanged.
 - CRUD UI: saving the edit form unchanged changed date and time values: the

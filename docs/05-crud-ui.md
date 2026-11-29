@@ -67,7 +67,7 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
   | Type | Accepted values |
   |------|-----------------|
   | Integer (`i`) | an integer literal in the 64-bit range (`42`, `-5`; not `1.5` or `1e3`) |
-  | Float (`f`) | any number (`1.5`, `-2`, `1e3`) |
+  | Float (`f`) | any finite number (`1.5`, `-2`, `1e3`; not `1e999`) |
   | Boolean (`b`) | `1` (true), `0` or empty (false) |
   | Date/Time (`d`, `t`) | a unix timestamp or anything `strtotime()` understands (`2026-11-29`, `12:30:00`) |
   | Array (`a`) | a JSON array or object (`[1, 2]`, `{"a": 1}`) |

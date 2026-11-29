@@ -57,8 +57,8 @@ trait TypedValueValidation
             // (int) would silently truncate or expand)
             RegistryKeyType::INTEGER => 1 === preg_match('/^[+-]?\d+$/D', $value) && is_numeric($value) && is_int($value + 0)
                 ? null : 'The value is not a valid integer.',
-            // read as (float)
-            RegistryKeyType::FLOAT => is_numeric($value)
+            // read as (float); out-of-range literals such as 1e999 would be INF
+            RegistryKeyType::FLOAT => is_numeric($value) && is_finite((float) $value)
                 ? null : 'The value is not a valid number.',
             // read as (bool): '' and '0' are false, '1' is true (how the registry
             // stores and the edit form shows them); (bool) 'false' would be true
