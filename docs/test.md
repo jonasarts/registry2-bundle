@@ -138,8 +138,11 @@ and scenario.
 
 ### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
 
-`RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis server. It skips
-automatically when the phpredis extension is missing or no redis is reachable.
+`RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
+server, incl. a prefix and a key containing the delimiter through the listings
+and delete. It skips automatically when the phpredis extension is missing or no
+redis is reachable; CI runs it in a separate step with `--fail-on-skipped`, so
+an unreachable redis fails the job.
 Connection is configured via the `REDIS_HOST` / `REDIS_PORT` environment
 variables (defaults `127.0.0.1:6379`).
 

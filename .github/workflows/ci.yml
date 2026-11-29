@@ -163,6 +163,13 @@ jobs:
           REGISTRY_DATABASE_URL: pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test
         run: composer test-integration -- --filter DoctrineRegistryIntegrationTest --fail-on-skipped
 
+      - name: Redis engine against live redis
+        env:
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+        # an unreachable redis makes RegistryTest skip; that must fail the job
+        run: composer test-integration -- --filter RegistryTest --fail-on-skipped
+
       - name: Integration tests
         env:
           REDIS_HOST: localhost
