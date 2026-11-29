@@ -31,7 +31,10 @@ System Key List
             <td>{{ entity.type.value }}</td>
             <td>{{ entity.value }}</td>
             <td>
-                <a href="{{ path('system_edit', { key: entity.key, name: entity.name, type: entity.type.value }) }}" class="btn">Edit</a>
+                {# a name containing the delimiter (stored before 8.2) cannot be written back: delete only #}
+                {% if delimiter not in entity.name %}
+                    <a href="{{ path('system_edit', { key: entity.key, name: entity.name, type: entity.type.value }) }}" class="btn">Edit</a>
+                {% endif %}
                 <form method="post" action="{{ path('system_delete') }}" style="display:inline" onsubmit="return confirm('Delete this key?');">
                     <input type="hidden" name="key" value="{{ entity.key }}">
                     <input type="hidden" name="name" value="{{ entity.name }}">

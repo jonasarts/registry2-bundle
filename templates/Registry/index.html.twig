@@ -33,7 +33,10 @@ Registry Key List
             <td>{{ entity.type.value }}</td>
             <td>{{ entity.value }}</td>
             <td>
-                <a href="{{ path('registry_edit', { user_id: entity.userid, key: entity.key, name: entity.name, type: entity.type.value }) }}" class="btn">Edit</a>
+                {# a name containing the delimiter (stored before 8.2) cannot be written back: delete only #}
+                {% if delimiter not in entity.name %}
+                    <a href="{{ path('registry_edit', { user_id: entity.userid, key: entity.key, name: entity.name, type: entity.type.value }) }}" class="btn">Edit</a>
+                {% endif %}
                 <form method="post" action="{{ path('registry_delete') }}" style="display:inline" onsubmit="return confirm('Delete this key?');">
                     <input type="hidden" name="user_id" value="{{ entity.userid }}">
                     <input type="hidden" name="key" value="{{ entity.key }}">

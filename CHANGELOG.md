@@ -23,7 +23,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   rejected `:`, regardless of the configuration: with a delimiter other than
   `:`, names containing `:` are now allowed, and names containing the
   configured delimiter are now rejected — with the Doctrine engine too, which
-  stored them before.
+  stored them before. Existing entries with such names stay readable and are
+  listed and deletable, but not editable in the CRUD UI.
 - With a non-default `globals.delimiter`, the defaults file is now read with
   that delimiter (as documented); a file that still uses `:` with another
   delimiter configured has to be migrated.
@@ -88,6 +89,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   with HTTP 500; it is now a form error. The controllers receive
   `registry.globals.delimiter` (new optional constructor argument `$delimiter`)
   and pass it to the form types (new option `name_delimiter`, default `:`).
+- CRUD UI: an entry whose name contains the configured delimiter (stored
+  before 8.2) was listed with an edit link, but saving it failed with HTTP 500
+  (the registry rejects the name). Such entries are now listed without an edit
+  link and stay deletable; edit answers 404 on GET and POST. The list templates
+  receive the new variable `delimiter`.
 - Defaults file: its paths were always split at `:`, although they are
   documented as `<key><delimiter><name>` with the configured
   `globals.delimiter`; with any other delimiter no default was found (both

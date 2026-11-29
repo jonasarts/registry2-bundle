@@ -55,6 +55,7 @@ class RegistryController extends AbstractController
         return $this->render('@Registry/Registry/index.html.twig', [
             'entities' => $this->registry->registryAll(),
             'base_template' => $this->baseTemplate,
+            'delimiter' => $this->delimiter,
         ]);
     }
 
@@ -111,6 +112,13 @@ class RegistryController extends AbstractController
 
         if ('' === $key || '' === $name || !$type instanceof RegistryKeyType) {
             throw $this->createNotFoundException('Invalid registry key reference');
+        }
+
+        // A name containing the delimiter (stored before 8.2) cannot be
+        // written back (the registry rejects it): such a key is listed and
+        // deletable, but not editable, on GET and on POST.
+        if (str_contains($name, $this->delimiter)) {
+            throw $this->createNotFoundException('Registry key not editable');
         }
 
         // Edit never creates a key: a well-formed reference to a key that does

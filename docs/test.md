@@ -125,7 +125,9 @@ and scenario.
   (swept over `:`, `|`, `::` and both engines; `:` is an ordinary name
   character with another delimiter), and values that do not match their type
   (swept per type, incl. the edit form's pre-filled values) are form errors
-  (422) that write nothing. Opening the edit form and saving it unchanged reads
+  (422) that write nothing. Entries whose name contains the delimiter (stored
+  directly in the fake redis or with DBAL, as before 8.2) are listed without
+  an edit link, edit is 404 on GET and POST, and delete works. Opening the edit form and saving it unchanged reads
   back the identical value, swept per type (dates and times with a time of day on
   fixed days, written as `DateTime` objects; `PHP_INT_MIN` / `PHP_INT_MAX`;
   large, small and negative floats; booleans; strings with whitespace; arrays)

@@ -16,11 +16,13 @@ namespace jonasarts\Bundle\RegistryBundle\Tests;
 use DateTime;
 use DateTimeImmutable;
 use DateTimeZone;
+use Doctrine\ORM\EntityManagerInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\RegistryType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
+use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
 
@@ -431,6 +433,101 @@ final class CrudUiTest extends BundleKernelTestCase
                 $this->assertResponseIsSuccessful();
                 $client->request('GET', '/system/');
                 $this->assertResponseIsSuccessful();
+            }
+        }
+    }
+
+    /**
+     * Store an entry the way a release before 8.2 could have: with a name that
+     * contains the configured delimiter, bypassing the facade's name check.
+     *
+     * @param 'doctrine'|'redis' $engine
+     */
+    private function storeLegacyEntry(string $engine, string $delimiter, ?int $userId, string $key, string $name, string $value): void
+    {
+        if ('redis' === $engine) {
+            $redis = self::getContainer()->get('test.redis_client');
+            $this->assertInstanceOf(InMemoryRedisClient::class, $redis);
+            $scope = null === $userId ? 'system' : 'registry'.$delimiter.$userId;
+            $redis->hSet('registry'.$delimiter.$scope.$delimiter.$key, $name.$delimiter.RegistryKeyType::STRING->value, $value);
+
+            return;
+        }
+
+        $em = self::getContainer()->get('doctrine.orm.entity_manager');
+        $this->assertInstanceOf(EntityManagerInterface::class, $em);
+        if (null === $userId) {
+            $em->getConnection()->insert('`system`', ['systemkey' => $key, 'name' => $name, 'type' => RegistryKeyType::STRING->value, 'value' => $value]);
+        } else {
+            $em->getConnection()->insert('registry', ['userid' => $userId, 'registrykey' => $key, 'name' => $name, 'type' => RegistryKeyType::STRING->value, 'value' => $value]);
+        }
+    }
+
+    /**
+     * The list row whose name cell is $name.
+     */
+    private function listRow(Crawler $crawler, string $name, int $nameColumn): Crawler
+    {
+        $rows = $crawler->filter('tbody tr')->reduce(static fn (Crawler $row): bool => $row->filter('td')->eq($nameColumn)->text('', false) === $name);
+        $this->assertCount(1, $rows, 'list row of name "'.$name.'"');
+
+        return $rows;
+    }
+
+    /**
+     * Entries whose name contains the configured delimiter (stored before the
+     * name check existed) cannot be written back: they are listed without an
+     * edit link, edit answers 404 on GET and POST, and they can be deleted.
+     * An ordinary entry next to them stays editable. Swept over engines,
+     * delimiters and such names, for registry and system keys.
+     */
+    public function testEntriesWithTheDelimiterInTheNameAreListedAndDeletableButNotEditable(): void
+    {
+        foreach ([':', '|'] as $delimiter) {
+            foreach (['doctrine', 'redis'] as $engine) {
+                foreach (['a'.$delimiter.'b', $delimiter, 'a'.$delimiter.'s'] as $legacyName) {
+                    $context = sprintf('engine %s, delimiter "%s", name "%s"', $engine, $delimiter, $legacyName);
+
+                    self::ensureKernelShutdown();
+                    $client = $this->client('admin', $engine, $delimiter);
+                    $registry = self::registry();
+                    $registry->registryWrite(3, 'app', 'ok', RegistryKeyType::STRING, 'ordinary');
+                    $registry->systemWrite('app', 'ok', RegistryKeyType::STRING, 'ordinary');
+                    $this->storeLegacyEntry($engine, $delimiter, 3, 'app', $legacyName, 'legacy');
+                    $this->storeLegacyEntry($engine, $delimiter, null, 'app', $legacyName, 'legacy');
+
+                    $crawler = $client->request('GET', '/registry/edit?user_id=3&key=app&name=ok&type=s');
+                    $registryToken = $crawler->filter('input[name="registry[_token]"]')->attr('value');
+                    $crawler = $client->request('GET', '/system/edit?key=app&name=ok&type=s');
+                    $systemToken = $crawler->filter('input[name="system[_token]"]')->attr('value');
+
+                    foreach ([
+                        ['/registry/', 2, '/registry/edit?'.http_build_query(['user_id' => 3, 'key' => 'app', 'name' => $legacyName, 'type' => 's']), 'registry', $registryToken],
+                        ['/system/', 1, '/system/edit?'.http_build_query(['key' => 'app', 'name' => $legacyName, 'type' => 's']), 'system', $systemToken],
+                    ] as [$index, $nameColumn, $editUri, $form, $token]) {
+                        $crawler = $client->request('GET', $index);
+                        $this->assertResponseIsSuccessful($context.', '.$index);
+                        $this->assertCount(1, $this->listRow($crawler, 'ok', $nameColumn)->selectLink('Edit'), $context.', '.$index.': ordinary row');
+                        $legacyRow = $this->listRow($crawler, $legacyName, $nameColumn);
+                        $this->assertCount(0, $legacyRow->selectLink('Edit'), $context.', '.$index.': legacy row');
+                        $this->assertCount(1, $legacyRow->selectButton('Delete'), $context.', '.$index.': legacy row');
+
+                        $client->request('GET', $editUri);
+                        $this->assertSame(404, $client->getResponse()->getStatusCode(), $context.', GET '.$editUri);
+                        $client->request('POST', $editUri, [$form => ['value' => 'changed', '_token' => $token]]);
+                        $this->assertSame(404, $client->getResponse()->getStatusCode(), $context.', POST '.$editUri);
+
+                        $client->submit($legacyRow->selectButton('Delete')->form());
+                        $this->assertResponseRedirects($index, null, $context.', delete');
+                    }
+
+                    $this->assertFalse($registry->registryExists(3, 'app', $legacyName, RegistryKeyType::STRING), $context);
+                    $this->assertFalse($registry->systemExists('app', $legacyName, RegistryKeyType::STRING), $context);
+                    $this->assertSame('ordinary', $registry->registryRead(3, 'app', 'ok', RegistryKeyType::STRING), $context);
+                    $this->assertSame('ordinary', $registry->systemRead('app', 'ok', RegistryKeyType::STRING), $context);
+                    $this->assertCount(1, $registry->registryAll(), $context);
+                    $this->assertCount(1, $registry->systemAll(), $context);
+                }
             }
         }
     }

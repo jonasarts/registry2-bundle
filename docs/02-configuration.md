@@ -48,7 +48,9 @@ name as a form error.
 Changing the delimiter changes which names are valid. Entries whose name
 contains the configured delimiter (stored before 8.2, or before the delimiter
 was changed) are still read, listed by `registryAll()` / `systemAll()` and
-deleted correctly.
+deleted correctly. The CRUD UI lists them and deletes them, but does not edit
+them (they could not be written back): their row has no edit link, and edit
+answers 404.
 
 Redis fields that do not end in `<delimiter><type>` (for example written by
 another client) are skipped by `registryAll()` / `systemAll()` instead of

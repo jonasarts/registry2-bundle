@@ -63,6 +63,9 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
 - A name must not contain the configured `registry.globals.delimiter`
   (default `:`, see [configuration](02-configuration.md#names-and-the-delimiter));
   a key may.
+  Entries whose name contains the delimiter (stored before 8.2) are listed and
+  deletable, not editable: the list shows no edit link for them and edit
+  answers 404 (GET and POST).
 - The value must match the type, i.e. read back as that type:
 
   | Type | Accepted values |
