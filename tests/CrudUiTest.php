@@ -23,8 +23,10 @@ use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
+use Throwable;
 
 /**
  * Stage 2: the optional CRUD UI end to end (routes, controllers, forms, Twig
@@ -49,15 +51,16 @@ final class CrudUiTest extends BundleKernelTestCase
     ];
 
     /**
-     * @param 'admin'|'user'|null $username  a user of TestKernel's in-memory provider
-     *                                       (admin has the configured UI role, user only ROLE_USER)
+     * @param 'admin'|'user'|null $username       a user of TestKernel's in-memory provider
+     *                                            (admin has the configured UI role, user only ROLE_USER)
      * @param 'doctrine'|'redis'  $engine
-     * @param non-empty-string    $delimiter registry.globals.delimiter
-     * @param bool                $formCsrf  framework.form.csrf_protection
+     * @param non-empty-string    $delimiter      registry.globals.delimiter
+     * @param bool                $formCsrf       framework.form.csrf_protection
+     * @param bool                $csrfDefaultOff a form type extension turns the csrf_protection default off
      */
-    private function client(?string $username = 'admin', string $engine = 'doctrine', string $delimiter = ':', bool $formCsrf = true): KernelBrowser
+    private function client(?string $username = 'admin', string $engine = 'doctrine', string $delimiter = ':', bool $formCsrf = true, bool $csrfDefaultOff = false): KernelBrowser
     {
-        $client = self::createClient(['scenario' => ['ui' => true, 'engine' => $engine, 'delimiter' => $delimiter, 'form_csrf' => $formCsrf]]);
+        $client = self::createClient(['scenario' => ['ui' => true, 'engine' => $engine, 'delimiter' => $delimiter, 'form_csrf' => $formCsrf, 'csrf_default_off' => $csrfDefaultOff]]);
         // Keep the kernel (and its in-memory SQLite database or fake redis) across requests.
         $client->disableReboot();
         if ('doctrine' === $engine) {
@@ -772,6 +775,75 @@ final class CrudUiTest extends BundleKernelTestCase
                 $config = $factory->create($type, null, ['mode' => $mode])->getConfig();
                 $this->assertTrue($config->getOption('csrf_protection'), $type.' '.$mode);
                 $this->assertSame($tokenId, $config->getOption('csrf_token_id'), $type.' '.$mode);
+            }
+        }
+    }
+
+    /**
+     * CSRF protection of new/edit does not depend on the application's form
+     * defaults: with a form type extension that turns the `csrf_protection`
+     * default off for every form, a POST without a valid token is still
+     * rejected (422) and writes nothing.
+     */
+    public function testNewAndEditStayProtectedWhenTheApplicationTurnsTheCsrfDefaultOff(): void
+    {
+        $client = $this->client('admin', 'doctrine', ':', true, true);
+        $registry = self::registry();
+        $registry->registryWrite(3, 'app', 'color', RegistryKeyType::STRING, 'blue');
+        $registry->systemWrite('app', 'color', RegistryKeyType::STRING, 'blue');
+
+        // the scenario is effective: an ordinary form has no CSRF protection
+        $factory = self::getContainer()->get('form.factory');
+        $this->assertInstanceOf(FormFactoryInterface::class, $factory);
+        $this->assertFalse($factory->create(FormType::class)->getConfig()->getOption('csrf_protection'));
+
+        foreach ([null, '', 'forged'] as $token) {
+            $context = null === $token ? 'without token' : 'with token "'.$token.'"';
+            foreach ([
+                ['/registry/new', ['registry' => ['user_id' => '4', 'key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+                ['/registry/edit?user_id=3&key=app&name=color&type=s', ['registry' => ['value' => 'x']]],
+                ['/system/new', ['system' => ['key' => 'app', 'name' => 'new', 'type' => 's', 'value' => 'x']]],
+                ['/system/edit?key=app&name=color&type=s', ['system' => ['value' => 'x']]],
+            ] as [$uri, $parameters]) {
+                if (null !== $token) {
+                    $parameters[array_key_first($parameters)]['_token'] = $token;
+                }
+
+                $client->request('POST', $uri, $parameters);
+                $this->assertResponseStatusCodeSame(422, $uri.' '.$context);
+                $this->assertStringContainsString('The CSRF token is invalid.', (string) $client->getResponse()->getContent(), $uri.' '.$context);
+            }
+        }
+
+        $this->assertFalse($registry->registryExists(4, 'app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));
+        $this->assertFalse($registry->systemExists('app', 'new', RegistryKeyType::STRING));
+        $this->assertSame('blue', $registry->systemRead('app', 'color', RegistryKeyType::STRING));
+    }
+
+    /**
+     * The forms refuse to build when a caller turns CSRF protection off
+     * explicitly, for both form types and modes.
+     */
+    public function testTheFormsRefuseToBuildWithCsrfProtectionTurnedOff(): void
+    {
+        $this->client();
+        $factory = self::getContainer()->get('form.factory');
+        $this->assertInstanceOf(FormFactoryInterface::class, $factory);
+
+        foreach ([RegistryType::class, SystemType::class] as $type) {
+            foreach (['new', 'edit'] as $mode) {
+                $thrown = null;
+
+                try {
+                    $factory->create($type, null, ['mode' => $mode, 'csrf_protection' => false]);
+                } catch (Throwable $e) {
+                    $thrown = $e;
+                }
+
+                $this->assertInstanceOf(LogicException::class, $thrown, $type.' '.$mode.' was built without CSRF protection');
+                $this->assertSame(LogicException::class, $thrown::class, $type.' '.$mode);
+                $this->assertSame(sprintf('The registry CRUD UI requires CSRF protection for forms: install symfony/security-csrf and enable framework.csrf_protection and framework.form.csrf_protection (%s).', $type), $thrown->getMessage(), $type.' '.$mode);
             }
         }
     }

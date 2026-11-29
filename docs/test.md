@@ -99,7 +99,8 @@ vendor/bin/phpunit --testsuite unit
 `BundleWiringTest` and `CrudUiTest` boot `tests/TestKernel.php`
 (FrameworkBundle, DoctrineBundle on in-memory SQLite; for the UI also Twig and
 Security). The kernel is configured per test scenario (engine, UI on/off,
-`globals.delimiter`, form CSRF on/off) and
+`globals.delimiter`, form CSRF on/off, a form type extension that turns the
+`csrf_protection` default off) and
 keeps its cache in a temp dir unique per checkout, PHP version, dependency set
 and scenario.
 
@@ -118,8 +119,10 @@ and scenario.
   anonymous requests get 401, users without the configured role 403; the admin
   creates, edits and deletes registry and system keys through the forms; delete
   requires POST (405 otherwise) and a valid CSRF token (403 otherwise); new and
-  edit require the form's CSRF token (422 otherwise) and refuse to build when
-  the application disabled form CSRF; invalid and unknown key references are
+  edit require the form's CSRF token (422 otherwise), also when an application
+  form type extension turns the `csrf_protection` default off for every form,
+  and refuse to build when the application disabled form CSRF or a caller
+  passes `csrf_protection: false` (`LogicException`, both form types); invalid and unknown key references are
   404 (GET and POST); a tampered edit POST writes only the key named in the
   URL; empty or negative user ids, names containing the configured delimiter
   (swept over `:`, `|`, `::` and both engines; `:` is an ordinary name

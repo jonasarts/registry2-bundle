@@ -35,6 +35,9 @@ use Symfony\Component\Routing\Loader\Configurator\RoutingConfigurator;
  *  - delimiter: `registry.globals.delimiter` (default ':')
  *  - form_csrf: false to disable CSRF protection for forms application-wide
  *    (`framework.form.csrf_protection`; CSRF itself stays on for the UI)
+ *  - csrf_default_off: true to register a form type extension that sets the
+ *    `csrf_protection` default of every form to false (form CSRF support stays
+ *    installed)
  *
  * `test.registry_consumer` stands in for an application service that gets
  * RegistryInterface through autowiring.
@@ -45,11 +48,11 @@ final class TestKernel extends Kernel
 
     public const string ADMIN_ROLE = 'ROLE_REGISTRY_ADMIN';
 
-    /** @var array{engine: 'doctrine'|'redis', ui: bool, delimiter: string, form_csrf: bool} */
+    /** @var array{engine: 'doctrine'|'redis', ui: bool, delimiter: string, form_csrf: bool, csrf_default_off: bool} */
     private readonly array $scenario;
 
     /**
-     * @param array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string, form_csrf?: bool} $scenario
+     * @param array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string, form_csrf?: bool, csrf_default_off?: bool} $scenario
      */
     public function __construct(string $environment, bool $debug, array $scenario = [])
     {
@@ -58,6 +61,7 @@ final class TestKernel extends Kernel
             'ui' => $scenario['ui'] ?? false,
             'delimiter' => $scenario['delimiter'] ?? ':',
             'form_csrf' => $scenario['form_csrf'] ?? true,
+            'csrf_default_off' => $scenario['csrf_default_off'] ?? false,
         ];
 
         parent::__construct($environment, $debug);
@@ -108,6 +112,14 @@ final class TestKernel extends Kernel
             $container->services()
                 ->set('test.redis_client', InMemoryRedisClient::class)
                 ->public();
+        }
+
+        if ($this->scenario['csrf_default_off']) {
+            // After FrameworkBundle's CSRF extension (priority 0), so its
+            // default wins, as an application's own extension would.
+            $container->services()
+                ->set('test.csrf_default_off', CsrfDefaultOffTypeExtension::class)
+                ->tag('form.type_extension', ['priority' => -10]);
         }
 
         // An application service that type-hints RegistryInterface (autowiring).
@@ -198,7 +210,8 @@ final class TestKernel extends Kernel
         $scenario = $this->scenario['engine']
             .($this->scenario['ui'] ? '-ui' : '')
             .(':' === $this->scenario['delimiter'] ? '' : '-'.bin2hex($this->scenario['delimiter']))
-            .($this->scenario['form_csrf'] ? '' : '-no-form-csrf');
+            .($this->scenario['form_csrf'] ? '' : '-no-form-csrf')
+            .($this->scenario['csrf_default_off'] ? '-csrf-default-off' : '');
 
         return sys_get_temp_dir().'/registry2-bundle/'.$key.'/'.$scenario;
     }

@@ -72,7 +72,7 @@ abstract class BundleKernelTestCase extends WebTestCase
     }
 
     /**
-     * @param array{environment?: string, debug?: bool, scenario?: array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string, form_csrf?: bool}} $options
+     * @param array{environment?: string, debug?: bool, scenario?: array{engine?: 'doctrine'|'redis', ui?: bool, delimiter?: string, form_csrf?: bool, csrf_default_off?: bool}} $options
      */
     #[Override]
     protected static function createKernel(array $options = []): KernelInterface
