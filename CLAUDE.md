@@ -69,7 +69,7 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   final, so users can still mock it. Never enable Rector's
   `FinalizeClassesWithoutChildrenRector`: it finalizes public API without a
   deprecation period. The bundle class is exempt too. Guard it with a test that
-  sweeps `src/` (see `tests/FinalityConventionTest.php`).
+  sweeps `src/` (see `tests/Unit/FinalityConventionTest.php`).
 - A test kernel must override `getProjectDir()` (plus `getCacheDir()` /
   `getLogDir()`) to a `sys_get_temp_dir()` path, so nothing (e.g. FrameworkBundle's
   debug dump `config/reference.php`) is written into the bundle root. The path is
@@ -89,7 +89,7 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   interface (`Exception\RegistryException extends Throwable`). Each concrete
   class is `final` and extends the SPL exception it replaces
   (`Exception\RuntimeException extends \RuntimeException`), so existing
-  `catch` blocks keep working. `tests/ExceptionContractTest.php` sweeps every
+  `catch` blocks keep working. `tests/Unit/ExceptionContractTest.php` sweeps every
   `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
 - Error surface: PHPStan checks `@throws` (`exceptions.check.missingCheckedExceptionInThrows`
   and `tooWideThrowType: true`; `checkedExceptionClasses`: the bundle's base

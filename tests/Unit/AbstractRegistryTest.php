@@ -2,7 +2,16 @@
 
 declare(strict_types=1);
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+/*
+ * This file is part of the jonasarts/registry2-bundle package.
+ *
+ * (c) Jonas Hauser <symfony@jonasarts.com>
+ *
+ * This source file is subject to the MIT license that is bundled
+ * with this source code in the file LICENSE.
+ */
+
+namespace jonasarts\Bundle\RegistryBundle\Tests\Unit;
 
 use DateTimeImmutable;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
@@ -597,7 +606,7 @@ class AbstractRegistryTest extends TestCase
 
     private function yamlFixture(): string
     {
-        return __DIR__.'/fixtures/registry_defaults.yaml';
+        return __DIR__.'/../fixtures/registry_defaults.yaml';
     }
 
     /**

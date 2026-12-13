@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+namespace jonasarts\Bundle\RegistryBundle\Tests\Support;
 
 use Doctrine\Bundle\DoctrineBundle\DoctrineBundle;
 use jonasarts\Bundle\RegistryBundle\RegistryBundle;
@@ -132,7 +132,7 @@ final class TestKernel extends Kernel
             'engine' => $this->scenario['engine'],
             'globals' => [
                 // The defaults file uses the configured delimiter in its paths.
-                'default_values' => __DIR__.'/fixtures/registry_defaults'
+                'default_values' => __DIR__.'/../fixtures/registry_defaults'
                     .(':' === $this->scenario['delimiter'] ? '' : '_'.bin2hex($this->scenario['delimiter'])).'.yaml',
                 'delimiter' => $this->scenario['delimiter'],
             ],
@@ -146,7 +146,7 @@ final class TestKernel extends Kernel
 
         if ($ui) {
             $container->extension('twig', [
-                'default_path' => __DIR__.'/fixtures/templates',
+                'default_path' => __DIR__.'/../fixtures/templates',
                 // No compiled-template cache: Twig's freshness check compares
                 // mtimes, so a template restored with an older mtime (git
                 // checkout/stash, a reverted mutation) would stay stale.
@@ -203,7 +203,7 @@ final class TestKernel extends Kernel
      */
     private function tempDir(): string
     {
-        $root = \dirname(__DIR__);
+        $root = \dirname(__DIR__, 2);
         $installed = $root.'/vendor/composer/installed.json';
         $key = hash('xxh128', $root.'|'.\PHP_VERSION.'|'.(is_file($installed) ? (string) filemtime($installed) : ''));
 

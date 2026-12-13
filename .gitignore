@@ -1,13 +1,13 @@
 .DS_Store
 composer.phar
-vendor
-.php-cs-fixer.cache
+/composer.lock
+/symfony.lock
+/vendor/
+/.phpunit.cache/
 .phpunit.result.cache
-.phpunit.cache
+/.php-cs-fixer.cache
+/phpstan.neon
 
-### ignore locks
-composer.lock
-symfony.lock
 # IDE & assistant config
 /.idea/
 /.claude/settings.local.json

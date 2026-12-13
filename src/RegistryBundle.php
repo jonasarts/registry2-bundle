@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the jonasarts Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -20,11 +20,9 @@ use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
-use Symfony\Component\Config\FileLocator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Loader\Configurator\ContainerConfigurator;
-use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 
@@ -35,7 +33,7 @@ use Symfony\Component\HttpKernel\Bundle\AbstractBundle;
 class RegistryBundle extends AbstractBundle
 {
     /**
-     * Use the package root (next to config/ and templates/) as the bundle path.
+     * Use the package root (next to templates/) as the bundle path.
      */
     #[Override]
     public function getPath(): string
@@ -95,8 +93,11 @@ class RegistryBundle extends AbstractBundle
         $builder->setParameter('registry.engine', $config['engine']);
         $builder->setParameter('registry.ui.enabled', $config['ui']['enabled']);
 
-        (new YamlFileLoader($builder, new FileLocator(__DIR__.'/../config')))->load('services.yaml');
-
+        // All services are registered here, programmatically: the active registry
+        // implementation for the configured engine (bound to RegistryInterface) and,
+        // only when `registry.ui.enabled` is true, the CRUD controllers. There is no
+        // services file - nothing would be left in it.
+        //
         // Register exactly one registry implementation for the chosen engine and
         // bind RegistryInterface to it. Redis is only wired when selected, so
         // there is no hard dependency on a redis client (nor snc/redis-bundle).

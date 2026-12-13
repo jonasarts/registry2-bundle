@@ -1,6 +1,6 @@
 # Local development infrastructure for the integration test suite.
 #
-# The `integration` PHPUnit suite (tests/RegistryTest.php) exercises the
+# The `integration` PHPUnit suite (tests/Integration/RegistryTest.php) exercises the
 # RedisRegistry against a real redis server. That test is opt-in (it runs only
 # when REDIS_HOST is set), so this file is purely a developer convenience.
 #

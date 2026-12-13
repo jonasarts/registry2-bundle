@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+namespace jonasarts\Bundle\RegistryBundle\Tests\Support;
 
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 

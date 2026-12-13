@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the jonasarts Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
@@ -59,8 +59,8 @@ class DoctrineRegistryIntegrationTest extends TestCase
         // only has the previous factory name, and native lazy objects need
         // PHP 8.4 and a newer ORM; otherwise Doctrine's generated proxies apply.
         $config = method_exists(ORMSetup::class, 'createAttributeMetadataConfig')
-            ? ORMSetup::createAttributeMetadataConfig([__DIR__.'/../src/Entity'], true)
-            : ORMSetup::createAttributeMetadataConfiguration([__DIR__.'/../src/Entity'], true);
+            ? ORMSetup::createAttributeMetadataConfig([__DIR__.'/../../src/Entity'], true)
+            : ORMSetup::createAttributeMetadataConfiguration([__DIR__.'/../../src/Entity'], true);
 
         if (\PHP_VERSION_ID >= 80400 && method_exists($config, 'enableNativeLazyObjects')) {
             $config->enableNativeLazyObjects(true);

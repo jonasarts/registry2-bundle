@@ -30,6 +30,6 @@ parameters:
         # always true.
         -
             identifier: function.alreadyNarrowedType
-            path: tests/DoctrineRegistryIntegrationTest.php
+            path: tests/Integration/DoctrineRegistryIntegrationTest.php
     bootstrapFiles:
         - vendor/autoload.php

@@ -67,7 +67,7 @@ The suites are defined in `phpunit.dist.xml`, which reports every PHP error
 level (`error_reporting=-1`) and fails on warnings, deprecations and risky
 tests.
 
-### unit — `tests/`
+### unit — `tests/Unit/`
 
 Pure unit tests; no external service is required. The registry engines are
 exercised with mocked clients, so the suite is DB- and Redis-independent:
@@ -98,9 +98,9 @@ composer test
 vendor/bin/phpunit --testsuite unit
 ```
 
-### integration — kernel tests (no external service)
+### integration — `tests/Integration/`: kernel tests (no external service)
 
-`BundleWiringTest` and `CrudUiTest` boot `tests/TestKernel.php`
+`BundleWiringTest` and `CrudUiTest` boot `tests/Support/TestKernel.php`
 (FrameworkBundle, DoctrineBundle on in-memory SQLite; for the UI also Twig and
 Security). The kernel is configured per test scenario (engine, UI on/off,
 `globals.delimiter`, form CSRF on/off, a form type extension that turns the
@@ -143,7 +143,7 @@ and scenario.
   and negative floats; booleans; strings with whitespace; arrays) for registry
   and system keys with both engines.
 
-### integration — live services: `tests/RegistryTest.php`, `tests/DoctrineRegistryIntegrationTest.php`
+### integration — `tests/Integration/`: live services (`RegistryTest`, `DoctrineRegistryIntegrationTest`)
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings

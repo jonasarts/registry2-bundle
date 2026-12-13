@@ -16,21 +16,11 @@
     <testsuites>
         <!-- Pure unit tests: no Kernel, no live DB/Redis (engine clients mocked) -->
         <testsuite name="unit">
-            <file>tests/AbstractRegistryTest.php</file>
-            <file>tests/DoctrineRegistryEngineTest.php</file>
-            <file>tests/RedisRegistryEngineTest.php</file>
-            <file>tests/EntityTest.php</file>
-            <file>tests/EditableValueTest.php</file>
-            <file>tests/RegistryExtensionTest.php</file>
-            <file>tests/FinalityConventionTest.php</file>
-            <file>tests/ExceptionContractTest.php</file>
+            <directory>tests/Unit</directory>
         </testsuite>
         <!-- Integration tests: live Redis / database (REGISTRY_DATABASE_URL); auto-skipped if absent -->
         <testsuite name="integration">
-            <file>tests/RegistryTest.php</file>
-            <file>tests/DoctrineRegistryIntegrationTest.php</file>
-            <file>tests/BundleWiringTest.php</file>
-            <file>tests/CrudUiTest.php</file>
+            <directory>tests/Integration</directory>
         </testsuite>
     </testsuites>
 

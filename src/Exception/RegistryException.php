@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the jonasarts Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *

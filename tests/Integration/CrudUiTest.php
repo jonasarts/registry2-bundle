@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 
 use DateTime;
 use DateTimeImmutable;
@@ -21,6 +21,9 @@ use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\LogicException;
 use jonasarts\Bundle\RegistryBundle\Form\Type\RegistryType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\BundleKernelTestCase;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\TestKernel;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\FormField;

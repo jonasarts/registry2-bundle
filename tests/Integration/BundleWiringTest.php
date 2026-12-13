@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * This file is part of the Registry bundle package.
+ * This file is part of the jonasarts/registry2-bundle package.
  *
  * (c) Jonas Hauser <symfony@jonasarts.com>
  *
@@ -11,7 +11,7 @@ declare(strict_types=1);
  * with this source code in the file LICENSE.
  */
 
-namespace jonasarts\Bundle\RegistryBundle\Tests;
+namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 
 use Doctrine\ORM\EntityManagerInterface;
 use jonasarts\Bundle\RegistryBundle\Controller\RegistryController;
@@ -25,6 +25,8 @@ use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\BundleKernelTestCase;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
 use Throwable;
 
 /**
