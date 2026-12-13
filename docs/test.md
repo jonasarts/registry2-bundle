@@ -1,5 +1,4 @@
-Testing the bundle
-==================
+# Testing the bundle
 
 This bundle ships a real test suite plus the usual static-analysis and
 code-style tooling. All commands are exposed as Composer scripts, mirroring the
@@ -199,13 +198,17 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs the unit suite and the integration suite (live
-redis, MariaDB 11 and PostgreSQL 17 services; the Doctrine test runs once per
-database) on PHP 8.3 – 8.5 with highest and on 8.3 with lowest dependencies
-(Symfony 7.0 raises deprecations inside `vendor/` on 8.4+). The quality gates
-(PHPStan on level `max` over `src/` and `tests/`, `composer rector-check`,
-`composer cs-check`, …) run on PHP 8.4; the
-PHP 8.3 language level is enforced by Rector's `php83` set and PHPStan's
-`phpVersion: 80300`. A green pipeline is the release gate.
+`.github/workflows/ci.yml` runs the unit suite on PHP 8.3 – 8.5 with highest
+and lowest dependencies, and the integration suite (live redis, MariaDB 11 and
+PostgreSQL 17 services; the Doctrine test runs once per database) on PHP
+8.3 – 8.5 with highest and on 8.3 with lowest dependencies (the lowest
+`symfony/cache-contracts`, `symfony/var-dumper` and `doctrine/persistence`
+raise deprecations inside `vendor/` on 8.4+). The quality gates (PHPStan on
+level `max` over `src/` and `tests/`, `composer rector-check`,
+`composer cs-check`, …) run on PHP 8.4; the PHP 8.3 language level is enforced
+by Rector's `php83` set and PHPStan's `phpVersion: 80300`. The `bc` job compares
+the public API with the latest release tag (`roave/backward-compatibility-check`)
+and fails on any break, unless `CHANGELOG.md` announces the next major
+(`Next release: X.0.0`). A green pipeline is the release gate.
 
 [Return to the index.](index.md)

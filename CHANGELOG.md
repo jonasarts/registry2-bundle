@@ -46,6 +46,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   on each checkout, an exact Composer version in each setup-php step, a
   Renovate custom manager per CI tool, and a `SECURITY.md` with both sections
   that is not export-ignored.
+- Symfony `^7.4 || ^8.0` (was `^7.0 || ^8.0`): Symfony 7.0-7.3 are out of
+  support; 7.4 is the LTS line.
+- `config/services.yaml` is gone: it held only `_defaults`, every service is
+  registered in `RegistryBundle::loadExtension()`. Applications are not
+  affected.
+- The upgrade guide moved to the root: `UPGRADE-8.0.md` (was
+  `docs/UPGRADE-8.0.md`); it now ships in the dist with the README.
+- Docs: all headings in ATX (`#`).
+- Tests: `tests/Unit`, `tests/Integration` and `tests/Support`; the PHPUnit
+  suites select their tests by directory.
+- Every PHP file carries the same file header (kept by PHP-CS-Fixer's
+  `header_comment`).
+- CI: a backward-compatibility job (`roave/backward-compatibility-check`)
+  compares the public API with the latest release tag. The unit tests run with
+  lowest dependencies on PHP 8.4 and 8.5 too.
 
 ## [8.2.0] - 2026-11-29
 
@@ -260,7 +275,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   was a non-nullable string → `TypeError` on NULL). See the
   [migration guide](docs/04-migration.md).
 
-See [docs/UPGRADE-8.0.md](docs/UPGRADE-8.0.md) for migration steps.
+See [UPGRADE-8.0.md](UPGRADE-8.0.md) for migration steps.
 
 ## [7.0.5]
 

@@ -1,5 +1,4 @@
-Configure the bundle
-====================
+# Configure the bundle
 
 The bundle works out of the box with the **Doctrine** engine and no
 configuration. All options below are optional.
@@ -93,7 +92,7 @@ The client only needs the hash methods used by the engine
 `registry.engine` selects a single engine, which is bound to
 `RegistryInterface`. If you need the Doctrine **and** Redis registries side by
 side, register the second concrete service yourself and inject it by class — see
-[UPGRADE-8.0.md](UPGRADE-8.0.md#running-both-engines-at-once-optional).
+[UPGRADE-8.0.md](../UPGRADE-8.0.md#running-both-engines-at-once-optional).
 
 ## That's all
 

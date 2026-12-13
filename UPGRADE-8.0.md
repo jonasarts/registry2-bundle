@@ -54,7 +54,7 @@ The removed runtime engine-switching helpers (`switchEngineType()`,
 
 The `value` column of the `registry` and `system` tables changed from nullable
 to `NOT NULL DEFAULT ''`. Apply the change to existing databases — see
-[04-migration.md](04-migration.md) for ready-to-run SQL (PostgreSQL / MariaDB)
+[04-migration.md](docs/04-migration.md) for ready-to-run SQL (PostgreSQL / MariaDB)
 and a sample Doctrine migration.
 
 ## CRUD UI is off by default
@@ -81,7 +81,7 @@ Security-relevant changes if you used the UI:
   removed `::base.html.twig` syntax.
 
 Import the controller routes only when the UI is enabled (see
-[05-crud-ui.md](05-crud-ui.md)).
+[05-crud-ui.md](docs/05-crud-ui.md)).
 
 ## Removed internals
 

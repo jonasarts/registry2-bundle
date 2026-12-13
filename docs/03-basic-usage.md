@@ -1,5 +1,4 @@
-Using the bundle
-================
+# Using the bundle
 
 The Registry (aka RegistryManager) is a service to handle all registry related
 operations.
@@ -60,14 +59,12 @@ engine (`doctrine` or `redis`) is selected once via configuration
 (`registry.engine`), not switched at runtime.
 
 
-Registry
-========
+## Registry
 
 The Registry methods provide a convenient way to store and retrieve values per
 user.
 
-Write a user specific key
--------------------------
+### Write a user specific key
 
 Following examples write some registry keys
 (more exactly: some registry key/name-values)
@@ -93,8 +90,7 @@ registry key will be removed.
     $rm->registryWrite(1, 'App/Test', 'TestInteger', 'i', 1); // instead of writing a user specific key, this removes the before created user specific key (with value 100) to fall back on the user-0 key
 ```
 
-Write a user-0 key
-------------------
+### Write a user-0 key
 
 User-0 keys can be used to provide customized defaults, which can be different
 from the programmatically provided ones. This enables you to deliver very
@@ -111,8 +107,7 @@ The handling of user-0 keys is absolutely the same as the user specific ones.
     $rm->registryWrite(0, 'App/Test', 'TestDate', 'd', strtotime('2013-10-16'));
 ```
 
-Declare a programatic default key
----------------------------------
+### Declare a programatic default key
 
 To provide default values, you can either use the api (registryReadDefault())
 or use the registry.yml functionality. If no user key and no user-0 key is
@@ -143,8 +138,7 @@ system:
     // $value will hold 'Value' if no user-specific/user-0 value is stored in the database.
 ```
 
-Read a key
-----------
+### Read a key
 
 The following example reads a registry key for user 10. This will either
 be an user specific key or an user-0 key (or even a programatic default value,
@@ -171,8 +165,7 @@ value of 'I am the default string'.
     $value = $rm->registryReadDefault(11, 'App/Test', 'TestString', 's', 'I am the default string');
 ```
 
-Delete a key
-------------
+### Delete a key
 
 To remove a registry key (user specific or user-0), just call RegistryDelete.
 
@@ -182,8 +175,7 @@ To remove a registry key (user specific or user-0), just call RegistryDelete.
 ```
 
 
-System
-======
+## System
 
 The System functions provide a convenient way to store and retrieve values which
 are not related to users.
@@ -196,8 +188,7 @@ functionality. But there still is a programatic default key, either by the
 registry.yml file or by systemReadDefault().
 
 
-Write a key
------------
+### Write a key
 
 ```php
     $rm = $this->registry; // injected RegistryInterface
@@ -208,8 +199,7 @@ Write a key
     $rm->systemWrite('App/Test', 'TestDate', 'd', time());
 ```
 
-Read a key
-----------
+### Read a key
 
 ```php
     $rm = $this->registry; // injected RegistryInterface
@@ -219,16 +209,14 @@ Read a key
     $value = $rm->systemReadDefault('App/Test', 'TestString', 's', 'I am a the default string');
 ```
 
-Delete a key
-------------
+### Delete a key
 
 ```php
     $rm = $this->registry; // injected RegistryInterface
     $rm->systemDelete('App/Test', 'TestDate', 'd');
 ```
 
-Exceptions
-----------
+### Exceptions
 
 The bundle throws only its own exceptions. All of them implement
 `jonasarts\Bundle\RegistryBundle\Exception\RegistryException`, so one `catch`

@@ -1,5 +1,4 @@
-Method aliases (shortcuts)
-==========================
+# Method aliases (shortcuts)
 
 Every registry/system method has a short alias. The aliases are kept for
 backwards compatibility and convenience; they are thin delegates of the

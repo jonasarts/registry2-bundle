@@ -9,13 +9,13 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   `composer validate --strict`. `composer normalize` owns field order/format —
   never hand-sort.
 - Keep `require` minimal and correct: `php` + explicit `ext-*` + the
-  `symfony/*` components actually used at runtime, all at `^7.0 || ^8.0`.
+  `symfony/*` components actually used at runtime, all at `^7.4 || ^8.0`.
   Optional integrations go in `suggest` (+ `require-dev` for tests), never in
   `require`.
-- If `src/` loads `config/services.yaml` via `$container->import()` /
-  `YamlFileLoader`, then `symfony/yaml` is a **runtime** dependency → it belongs
-  in `require` (composer-require-checker will not catch this; composer-unused
-  will falsely call it unused — ignore that false positive).
+- Services are configured in PHP: `config/services.php` (imported in
+  `loadExtension()`) or programmatically in the bundle class, as here. Never a
+  YAML/XML service file. (`symfony/yaml` is in `require` here only because
+  `AbstractRegistry` parses the defaults file with it.)
 - Before claiming done, all gates must pass: `composer validate --strict`,
   `composer normalize --dry-run`, `composer cs-check`, `composer rector-check`,
   `composer phpstan`, `composer test`, `composer test-integration` (with `REDIS_HOST` set),
@@ -42,12 +42,22 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
 
 ## Conventions
 
-- Test suites: `unit` and `integration`. `composer test` = `phpunit --testsuite
-  unit`; `composer test-integration` = `phpunit --testsuite integration`.
+- Tests: `tests/Unit`, `tests/Integration`, `tests/Support` (kernel, fakes, no
+  tests) and `tests/fixtures`; the namespace follows the directory. Suites `unit`
+  and `integration` select their directory in `phpunit.dist.xml` (never per-file
+  lists). `composer test` = `phpunit --testsuite unit`; `composer
+  test-integration` = `phpunit --testsuite integration`.
 - Docs: `docs/index.md`, numbered topics (contiguous, no gaps),
   `02-configuration.md` only if the bundle has configuration, plus `docs/test.md`.
-  Changelog is the root `CHANGELOG.md` (Keep a Changelog + SemVer); the top
-  section is `Unreleased` until tagged.
+  Every Markdown heading is ATX (`#`). Upgrade guides are `UPGRADE-X.0.md` at the
+  root (shipped, linked from README and `docs/index.md`). Changelog is the root
+  `CHANGELOG.md` (Keep a Changelog + SemVer); the top section is `Unreleased`
+  until tagged; a planned major adds `Next release: X.0.0` there.
+- Every PHP file starts with the shared file header (package name, copyright,
+  MIT), kept by PHP-CS-Fixer's `header_comment`; `composer cs` adds it to new
+  files. The tool configs run on PHP 8.3 too: `(new X())->` keeps its
+  parentheses everywhere. Rector skips `RenameMethodRector` in `tests/`
+  (PHPUnit-13-only rewrites would break the PHPUnit 12 jobs).
 - New dev/test/doc artifacts must be added to `.gitattributes` as `export-ignore`.
 - CI: GitHub Actions are pinned to commit SHAs (`uses: owner/action@<sha> # vX.Y.Z`),
   CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, never
@@ -100,9 +110,14 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   `missingType.checkedException`, message, path) with the reason as a comment;
   tests are exempt as a whole (`path: tests/*`). drift-lint checks both flags in
   every bundle that has `src/Exception/`.
-- CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
-  lowest dependencies. A suite that loads no Symfony code may also run lowest
-  deps on 8.4/8.5 (Symfony 7.0 raises vendor deprecations there).
+- CI: unit tests on PHP 8.3–8.5 with highest and lowest dependencies;
+  integration tests on 8.3–8.5 with highest and on 8.3 with lowest (their lowest
+  cache-contracts / var-dumper / doctrine-persistence raise vendor deprecations
+  on 8.4+; every matrix exclusion states its reason).
+- CI: the `bc` job runs `roave/backward-compatibility-check` against the latest
+  `vX.Y.Z` tag and fails on any break; it skips while `CHANGELOG.md` announces a
+  higher major (`Next release: X.0.0`). Never silence a finding otherwise:
+  either restore compatibility or plan the major.
 - Where a bundle promises public services, test them against the real container
   (`self::$kernel->getContainer()`), not `self::getContainer()`.
 - Local workflow: Composer scripts `fix` (Rector, then PHP-CS-Fixer), `check`

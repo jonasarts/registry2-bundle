@@ -1,5 +1,4 @@
-registry2-bundle
-================
+# registry2-bundle
 
 A key-value data store for Symfony, persisted by the Doctrine entity manager
 (default) or, optionally, a Redis store. The Redis engine accepts any redis
@@ -14,19 +13,16 @@ dependency on a specific one.
 
 Requires PHP 8.3+ and Symfony `^7.4 || ^8.0`.
 
-Installation
-------------
+## Installation
 
 All installation instructions are in the [documentation](docs/index.md).
 
-Documentation
--------------
+## Documentation
 
 * [Documentation index](docs/index.md)
-* [Upgrade from 7.x to 8.0](docs/UPGRADE-8.0.md)
+* [Upgrade from 7.x to 8.0](UPGRADE-8.0.md)
 * [Change log](CHANGELOG.md)
 
-License
--------
+## License
 
 This bundle is released under the MIT license. See [LICENSE](LICENSE).

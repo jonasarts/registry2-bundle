@@ -1,8 +1,11 @@
 # Contributing
 
-This bundle follows the shared jonasarts Symfony-bundle conventions. **registry2
-is the canonical template**; the other bundles (`google-authenticator`,
-`phpqrcode`, `tcpdf2`) are kept aligned with it (see [Drift lint](#drift-lint)).
+This bundle follows the shared jonasarts package conventions. **registry2 is the
+canonical template**: the gold standard below is the only full description of
+them. The other packages (`google-authenticator-bundle`, `phpqrcode-bundle`,
+`tcpdf2-bundle` and the library `swiss-qr-bill`) link here, list only their
+deviations in their own `CONTRIBUTING.md`, and are kept aligned by the
+[drift lint](#drift-lint).
 
 This file and `CLAUDE.md` are `export-ignore`d — they live in the repository, not
 in the Composer dist.
@@ -41,7 +44,7 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   - `type: "symfony-bundle"`, `minimum-stability: "stable"`, `prefer-stable: true`,
     `config.sort-packages: true`.
   - `require`: `php: ">=8.3"`, all `ext-*` explicit, individual `symfony/*`
-    components at `^7.0 || ^8.0` (never `symfony/symfony`).
+    components at `^7.4 || ^8.0` (never `symfony/symfony`).
   - `require-dev`: PHPUnit `^12.0 || ^13.0`, php-cs-fixer `^3.95`,
     phpstan `^2.0`, rector `^2.0`.
   - Optional integrations belong in `suggest` (+ `require-dev` for tests), not in
@@ -49,10 +52,21 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   - Field order and formatting are owned by `composer normalize`; every bundle
     must pass `composer validate --strict` and `composer normalize --dry-run`.
 - **Layout / naming**
+  - The bundle class (`AbstractBundle`) sits in the `src/` root and returns the
+    package root from `getPath()`; `config/`, `templates/` and `assets/` (each
+    only if needed) live at the package root.
+  - Services are configured in PHP: `config/services.php`
+    (`ContainerConfigurator`, imported in `loadExtension()`) or programmatically
+    in the bundle class. No YAML or XML service files (a YAML file would make
+    `symfony/yaml` a runtime dependency only for the container).
   - Test directory is `tests/` (lowercase); PHPUnit config is `phpunit.dist.xml`.
   - PSR-4: `…\<Bundle>\` → `src/`, `…\<Bundle>\Tests\` → `tests/`.
-  - Test suites are `unit` and `integration` (a bundle without integration tests
-    omits the latter).
+  - Tests live in `tests/Unit`, `tests/Integration`, `tests/Support` (kernels,
+    fakes, helpers; no tests) and `tests/fixtures` (data files); the namespace
+    follows the directory.
+  - Test suites are `unit` (`tests/Unit`) and `integration`
+    (`tests/Integration`), selected by `<directory>`, never by per-file lists (a
+    package without integration tests omits that suite).
   - A test kernel (`tests/**`, `extends Kernel`) overrides `getProjectDir()`,
     `getCacheDir()` and `getLogDir()` to paths under
     `sys_get_temp_dir().'/<bundle-name>/<key>'`, where `<key>` hashes the checkout
@@ -76,7 +90,25 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   bundle has configuration) → otherwise `02-basic-usage.md`, further `NN-*.md`
   topics as needed, and `docs/test.md`. The changelog is the root `CHANGELOG.md`
   ([Keep a Changelog](https://keepachangelog.com/) + [SemVer](https://semver.org/)).
-  Numbered doc sequences are contiguous (no gaps).
+  Numbered doc sequences are contiguous (no gaps). Every Markdown heading is ATX
+  (`#`), never Setext (`===` / `---` underlines).
+- **README**: title, one-paragraph description, the four badges (version,
+  downloads, license, CI), the requirements line (`Requires PHP 8.3+ and Symfony
+  ^7.4 || ^8.0.`), then `## Installation` (pointer to the docs),
+  `## Documentation` (docs index, upgrade guides, change log) and `## License`.
+- **Upgrade guides**: one `UPGRADE-X.0.md` per major at the package root,
+  shipped in the dist and linked from the README and `docs/index.md`. A planned
+  major is announced in `CHANGELOG.md` under `[Unreleased]` with the line
+  `Next release: X.0.0` (the BC check reads it).
+- **File header**: every PHP file in `src/` and `tests/` starts, after
+  `declare(strict_types=1);`, with the shared header ("This file is part of the
+  jonasarts/<package> package.", copyright, MIT), kept by PHP-CS-Fixer's
+  `header_comment` rule; `composer cs` adds it to new files.
+- **PHP syntax floor**: the tool configs (`.php-cs-fixer.dist.php`,
+  `rector.php`) run on PHP 8.3 too, so `(new X())->` keeps its parentheses there
+  as in `src/` and `tests/`. Rector skips `RenameMethodRector` in `tests/`: the
+  PHPUnit set would rewrite calls to PHPUnit-13-only API, which the PHPUnit 12
+  jobs on PHP 8.3 lack.
 - **Class finality**: new classes are `final` (DTOs / value objects `final
   readonly`), except abstract bases, documented extension points and Doctrine
   entities (and the bundle class). Existing non-final public classes get `@final`
@@ -101,19 +133,28 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
 - `cs-check`, `rector-check`, `phpstan`
 - `composer-require-checker` and `composer-unused`
 - `composer audit` (fails on known CVEs)
-- the unit and integration suites (the latter with live redis, MariaDB,
-  PostgreSQL) on PHP 8.3/8.4/8.5 with highest and on PHP 8.3 with lowest
-  dependencies; lowest deps (Symfony 7.0, old contracts) predate PHP 8.4 and
-  raise deprecations inside `vendor/` there, which the strict PHPUnit config
-  rightly fails on. A suite that loads no Symfony code (e.g. a pure unit suite)
-  may also run lowest deps on 8.4/8.5
+- the unit suite on PHP 8.3/8.4/8.5 with highest and lowest dependencies
+- the integration suite (here with live redis, MariaDB, PostgreSQL) on PHP
+  8.3/8.4/8.5 with highest and on PHP 8.3 with lowest dependencies, unless its
+  lowest dependencies are deprecation-free on 8.4/8.5 too; here the kernel tests
+  pull in lowest `symfony/cache-contracts`, `symfony/var-dumper` and
+  `doctrine/persistence`, which raise PHP 8.4 deprecations inside `vendor/` that
+  the strict PHPUnit config rightly fails on. Every exclusion carries that
+  reason as a comment
+- backward compatibility: `roave/backward-compatibility-check` compares HEAD
+  with the latest `vX.Y.Z` tag (with development dependencies installed, so
+  optional integrations resolve) and fails on any break. While `CHANGELOG.md`
+  announces a higher major (`Next release: X.0.0`), the job skips the
+  comparison: the breaks are the point of that release and `UPGRADE-X.0.md`
+  documents them
 
 GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
 the CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, not
 `composer:v2`: setup-php installs Composer in every job). Renovate keeps the pins
 current — `helpers:pinGitHubActionDigests` for the actions, one regex
 `customManagers` entry per setup-php tool (`composer`,
-`composer-require-checker`, `composer-unused`) — and waits 3 days
+`composer-require-checker`, `composer-unused`,
+`backward-compatibility-check`) — and waits 3 days
 (`minimumReleaseAge`) before it auto-merges an update. Every `actions/checkout`
 step sets `persist-credentials: false`: `composer update` runs third-party
 plugin code after the checkout, which must not find the `GITHUB_TOKEN` in
@@ -146,8 +187,10 @@ bash registry2-bundle/tools/drift-lint.sh
 
 1. Update `CHANGELOG.md` (move the `Unreleased` section to the new version).
 2. Ensure CI is green (all gates above).
-3. Before tagging a new major, check backward compatibility
-   (e.g. `roave/backward-compatibility-check`) and bump SemVer accordingly.
+3. The CI's backward-compatibility job decides the SemVer bump: a minor or
+   patch needs it green; a major is announced with `Next release: X.0.0` and
+   its `UPGRADE-X.0.md` exists before the tag. Remove the `Next release` line
+   when the section becomes `## [X.0.0] - <date>`.
 4. Create the annotated tag on the release commit and push it; Packagist syncs
    via webhook. No GitHub release is created — the tag and `CHANGELOG.md` are
    the release record:
