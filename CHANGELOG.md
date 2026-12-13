@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `jonasarts\Bundle\RegistryBundle\Exception\RegistryException`:
   `InvalidArgumentException`, `RuntimeException` and `LogicException`. Every
   exception the bundle throws implements it, so one `catch` handles them all.
+- `SECURITY.md`: the supported versions and how to report a vulnerability
+  (privately, by e-mail). It ships in the dist.
 
 ### Changed
 
@@ -35,6 +37,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tools/drift-lint.sh` checks `exceptions.check.missingCheckedExceptionInThrows`
   and `tooWideThrowType` in `phpstan.dist.neon` for every bundle that has
   `src/Exception/`.
+- CI: every `actions/checkout` step sets `persist-credentials: false`, so the
+  third-party plugin code that `composer update` runs cannot read the
+  `GITHUB_TOKEN` from `.git/config`; Composer is pinned to an exact version
+  (`composer:2.11.4`, was `composer:v2`). Renovate keeps the exact versions of
+  Composer, composer-require-checker and composer-unused in the CI current.
+- `tools/drift-lint.sh` checks, for every bundle, `persist-credentials: false`
+  on each checkout, an exact Composer version in each setup-php step, a
+  Renovate custom manager per CI tool, and a `SECURITY.md` with both sections
+  that is not export-ignored.
 
 ## [8.2.0] - 2026-11-29
 

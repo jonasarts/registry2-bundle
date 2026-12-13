@@ -89,6 +89,9 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   `CONTRIBUTING.md`, `CLAUDE.md` and the dev tooling are kept out of the Composer
   dist via `.gitattributes export-ignore`. `composer.lock` is git-ignored
   (libraries don't commit it).
+- **Security policy**: `SECURITY.md` (supported versions, how to report a
+  vulnerability) is user documentation and ships in the dist (not
+  `export-ignore`d).
 
 ## CI gates
 
@@ -106,9 +109,15 @@ commits that fail `cs-check`, `rector-check` or `phpstan`. Always run
   may also run lowest deps on 8.4/8.5
 
 GitHub Actions are pinned to commit SHAs (version in a trailing comment) and
-the CI tools to exact versions; Renovate (`helpers:pinGitHubActionDigests`)
-keeps the pins current and waits 3 days (`minimumReleaseAge`) before it
-auto-merges an update.
+the CI tools to exact versions, Composer included (`tools: composer:X.Y.Z`, not
+`composer:v2`: setup-php installs Composer in every job). Renovate keeps the pins
+current — `helpers:pinGitHubActionDigests` for the actions, one regex
+`customManagers` entry per setup-php tool (`composer`,
+`composer-require-checker`, `composer-unused`) — and waits 3 days
+(`minimumReleaseAge`) before it auto-merges an update. Every `actions/checkout`
+step sets `persist-credentials: false`: `composer update` runs third-party
+plugin code after the checkout, which must not find the `GITHUB_TOKEN` in
+`.git/config`.
 
 `composer-require-checker` is configured via `composer-require-checker.json`,
 which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
@@ -120,8 +129,10 @@ which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 files, forbidden process docs, composer scripts (incl. `fix` / `check` / `hooks`
 with descriptions), pinned dev-tool versions, the PHP floor with the matching
 Rector set and PHPStan `phpVersion`, the strict PHPUnit config (no
-`ignoreIndirectDeprecations`), SHA-pinned CI actions and exact CI-tool versions,
-the Renovate pin preset and `minimumReleaseAge`, an executable, export-ignored
+`ignoreIndirectDeprecations`), SHA-pinned CI actions and exact CI-tool versions
+(Composer included), `persist-credentials: false` on every checkout, the
+Renovate pin preset, the CI-tool custom managers and `minimumReleaseAge`, a
+shipped `SECURITY.md` with both sections, an executable, export-ignored
 `.githooks/pre-commit`, a finality sweep test, lowercase `tests/`, and the test
 kernel's `getProjectDir()` override and per-checkout (`xxh128`) temp dir.
 Documented per-bundle deviations live in `DEV_OVERRIDES` / `PHP_OVERRIDES`

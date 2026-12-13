@@ -10,11 +10,12 @@
 # pinned dev-tool versions, the PHP floor and language level, PHPStan on level
 # max over src and tests (and the checked error surface where a bundle has its
 # own exceptions), the strict PHPUnit config (incl. error_reporting=-1), pinned
-# CI actions/tools and Renovate settings, the local cleanup
-# workflow (fix/check/hooks + pre-commit hook), the finality sweep test and the
-# per-checkout test-kernel temp dir, and exits non-zero on any drift. It is a
-# maintainer tool (cross-repository); it is export-ignored and never shipped in
-# the dist.
+# CI actions/tools (Composer included; checkout without persisted
+# credentials) and Renovate settings (incl. the CI-tool custom managers), a
+# shipped SECURITY.md, the local cleanup workflow (fix/check/hooks + pre-commit
+# hook), the finality sweep test and the per-checkout test-kernel temp dir,
+# and exits non-zero on any drift. It is a maintainer tool (cross-repository);
+# it is export-ignored and never shipped in the dist.
 
 set -uo pipefail
 
@@ -40,6 +41,7 @@ REQUIRED_FILES=(
   composer.json
   README.md
   CHANGELOG.md
+  SECURITY.md
   CONTRIBUTING.md
   CLAUDE.md
   docs/index.md
@@ -191,8 +193,24 @@ for b in "${BUNDLES[@]}"; do
       note "ci.yml: action not pinned to a commit SHA (# vX.Y.Z): $(echo "$line" | sed -E 's/^[[:space:]]*-?[[:space:]]*//')"
     done < <(grep -E '^[[:space:]]*-?[[:space:]]*uses:' "$ci" | grep -vE 'uses:[[:space:]]*[^@[:space:]]+@[0-9a-f]{40}[[:space:]]+#[[:space:]]*v?[0-9]')
     for tool in composer-require-checker composer-unused; do
-      grep -qE "tools:.*$tool" "$ci" && ! grep -qE "tools:.*$tool:[0-9]" "$ci" && note "ci.yml: $tool not pinned to an exact version"
+      grep -qE "tools:.*$tool" "$ci" && ! grep -qE "tools:.*$tool:[0-9]+\.[0-9]+\.[0-9]+([,[:space:]]|$)" "$ci" && note "ci.yml: $tool not pinned to an exact version"
     done
+    # setup-php installs Composer in every job, also when "tools:" omits it, so
+    # each setup-php step names it with an exact version (not composer:v2).
+    n_setup="$(grep -cE '^[[:space:]]*-?[[:space:]]*uses:[[:space:]]*shivammathur/setup-php@' "$ci")"
+    n_pinned="$(grep -cE "^[[:space:]]+tools:[[:space:]]*(.*[,[:space:]])?composer:[0-9]+\.[0-9]+\.[0-9]+([,[:space:]]|$)" "$ci")"
+    [ "$n_setup" = "$n_pinned" ] \
+      || note "ci.yml: $n_pinned of $n_setup setup-php steps pin Composer to an exact version (tools: composer:X.Y.Z)"
+    # composer update runs third-party plugin code after the checkout: the
+    # checkout must not leave the GITHUB_TOKEN in .git/config.
+    while IFS= read -r ln; do
+      [ -n "$ln" ] && note "ci.yml:$ln: actions/checkout without 'persist-credentials: false'"
+    done < <(awk '
+      /^[[:space:]]*-[[:space:]]/ && open { if (!ok) print at; open = 0 }
+      /uses:[[:space:]]*actions\/checkout@/ { open = 1; ok = 0; at = NR }
+      open && /^[[:space:]]+persist-credentials:[[:space:]]*false[[:space:]]*$/ { ok = 1 }
+      END { if (open && !ok) print at }
+    ' "$ci")
   fi
 
   # Renovate keeps the pins current and waits before auto-merging.
@@ -207,7 +225,29 @@ for b in "${BUNDLES[@]}"; do
       foreach ($j["packageRules"] ?? [] as $i => $r) {
         if (($r["automerge"] ?? false) && !isset($r["minimumReleaseAge"])) { echo "renovate.json: automerge rule #$i without minimumReleaseAge\n"; }
       }
+      // The exact CI-tool versions in setup-php (tools: name:X.Y.Z) are kept
+      // current by one regex custom manager each.
+      $managed = [];
+      foreach ($j["customManagers"] ?? [] as $m) {
+        if (($m["customType"] ?? "") === "regex" && isset($m["depNameTemplate"])) { $managed[] = $m["depNameTemplate"]; }
+      }
+      foreach (["composer", "composer-require-checker", "composer-unused"] as $t) {
+        if (!in_array($t, $managed, true)) { echo "renovate.json: no regex customManager (depNameTemplate \"$t\") for the setup-php tool pin\n"; }
+      }
     ' "$rj")
+  fi
+
+  # SECURITY.md is user documentation: shipped in the dist, with the supported
+  # versions and the reporting route.
+  sec="$dir/SECURITY.md"
+  if [ -f "$sec" ]; then
+    for h in '## Supported versions' '## Reporting a vulnerability'; do
+      grep -qx "$h" "$sec" || note "SECURITY.md: section '$h' missing"
+    done
+    if [ -d "$dir/.git" ]; then
+      git -C "$dir" check-attr export-ignore -- SECURITY.md | grep -qE ': (set|true)$' \
+        && note "SECURITY.md must not be export-ignored (user documentation)"
+    fi
   fi
 
   # Local cleanup workflow: versioned, executable pre-commit hook, export-ignored.
