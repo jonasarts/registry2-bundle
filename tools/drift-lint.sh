@@ -83,7 +83,8 @@ REQUIRED_FILES=(
   docs/test.md
 )
 
-# Process docs that must NOT exist (deleted in Phase 3 / decision D).
+# Files that must NOT exist: process docs (deleted in Phase 3 / decision D), the
+# unversioned UPGRADE.md, and YAML/XML or src/Resources service files.
 FORBIDDEN_FILES=(
   MODERNIZATION.md
   EXECUTION_PLAN.md
@@ -94,6 +95,10 @@ FORBIDDEN_FILES=(
   config/services.yaml
   config/services.yml
   config/services.xml
+  src/Resources/config/services.yaml
+  src/Resources/config/services.yml
+  src/Resources/config/services.xml
+  src/Resources/config/services.php
 )
 
 # composer scripts every bundle must define.
@@ -172,7 +177,7 @@ for b in "${BUNDLES[@]}"; do
   done
 
   for f in "${FORBIDDEN_FILES[@]}"; do
-    [ -e "$dir/$f" ] && note "forbidden process doc present: $f"
+    [ -e "$dir/$f" ] && note "forbidden file present: $f"
   done
 
   # tests/ directory must be tracked lowercase (case matters on Linux CI).

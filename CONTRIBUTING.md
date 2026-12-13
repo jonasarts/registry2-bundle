@@ -168,7 +168,7 @@ which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 
 `tools/drift-lint.sh` diffs every active package (the bundles and the library
 `swiss-qr-bill`) against this template: required files, forbidden process docs
-and YAML/XML service files, the files that must be byte-identical to
+and YAML/XML service files (and any service file under `src/Resources/config/`), the files that must be byte-identical to
 registry2's copy (`.editorconfig`, `.gitignore`, `renovate.json`,
 `.claude/settings.json`, `.githooks/pre-commit`), composer scripts (incl.
 `fix` / `check` / `hooks` with descriptions), pinned dev-tool versions, the PHP
