@@ -188,7 +188,8 @@ shipped `SECURITY.md` with both sections, an executable, export-ignored
 `.githooks/pre-commit`, a finality sweep test, lowercase `tests/`, and the test
 kernel's `getProjectDir()` override and per-checkout (`xxh128`) temp dir.
 Documented per-package deviations live in `DEV_OVERRIDES` / `PHP_OVERRIDES`
-(currently none) and, for the library, in `LIBRARIES`. The script stays
+(currently none), for the library in `LIBRARIES`, and vendored third-party files
+that keep their own copyright header in `HEADER_EXEMPT`. The script stays
 compatible with the bash 3.2 of macOS. Run it from the directory that holds all
 the package repos:
 

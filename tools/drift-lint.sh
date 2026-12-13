@@ -48,6 +48,12 @@ IDENTICAL_FILES=(
   .githooks/pre-commit
 )
 
+# Vendored third-party files that keep their upstream copyright header instead
+# of the shared one ("package|path"); they are also left out of PHP-CS-Fixer.
+HEADER_EXEMPT=(
+  "google-authenticator-bundle|src/Encoder/Base2n.php"
+)
+
 # Allowed entries directly under tests/.
 TEST_DIRS="Unit Integration Support fixtures"
 
@@ -341,7 +347,18 @@ for b in "${BUNDLES[@]}"; do
   header="This file is part of the jonasarts/$b package."
   while IFS= read -r f; do
     [ -n "$f" ] && note "file header missing ('$header'): ${f#"$dir"/}"
-  done < <(find "$dir/src" "$dir/tests" -name '*.php' -type f 2>/dev/null | while IFS= read -r f; do grep -qF "$header" "$f" || echo "$f"; done)
+  done < <(find "$dir/src" "$dir/tests" -name '*.php' -type f 2>/dev/null | while IFS= read -r f; do
+    for x in "${HEADER_EXEMPT[@]}"; do [ "$x" = "$b|${f#"$dir"/}" ] && continue 2; done
+    grep -qF "$header" "$f" || echo "$f"
+  done)
+  # An exempt file must exist and still carry its own copyright notice.
+  for x in "${HEADER_EXEMPT[@]}"; do
+    [ "${x%%|*}" = "$b" ] || continue
+    f="$dir/${x#*|}"
+    if [ ! -f "$f" ]; then note "HEADER_EXEMPT lists a missing file: ${x#*|}"
+    elif ! grep -qiE '@copyright|\(c\)' "$f"; then note "${x#*|}: exempt from the shared header but carries no copyright notice"
+    fi
+  done
 
   # The tool configs run on the PHP floor too: no PHP 8.4 "new X()->" there.
   for f in .php-cs-fixer.dist.php rector.php; do
