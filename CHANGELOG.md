@@ -61,6 +61,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI: a backward-compatibility job (`roave/backward-compatibility-check`)
   compares the public API with the latest release tag. The unit tests run with
   lowest dependencies on PHP 8.4 and 8.5 too.
+- `tools/drift-lint.sh` also checks the library `swiss-qr-bill`, the files
+  that must be byte-identical to registry2's copy, the Symfony floor, PHP-only
+  service configuration, the `tests/` layout with suites by directory, the file
+  header, the PHP syntax floor of the tool configs, ATX headings, the root
+  upgrade guides and the backward-compatibility job. tcpdf2-bundle's PHP 8.2
+  deviation is gone.
 
 ## [8.2.0] - 2026-11-29
 

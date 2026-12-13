@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
-# drift-lint — keep the jonasarts Symfony bundles aligned with the registry2
-# gold standard. Run it from the container directory that holds all the bundle
-# repositories side by side (registry2-bundle is the canonical template):
+# drift-lint — keep the jonasarts packages (Symfony bundles and the
+# swiss-qr-bill library) aligned with the registry2 gold standard. Run it from
+# the container directory that holds all the package repositories side by side
+# (registry2-bundle is the canonical template):
 #
 #   bash registry2-bundle/tools/drift-lint.sh
 #
@@ -14,18 +15,44 @@
 # credentials) and Renovate settings (incl. the CI-tool custom managers), a
 # shipped SECURITY.md, the local cleanup workflow (fix/check/hooks + pre-commit
 # hook), the finality sweep test and the per-checkout test-kernel temp dir,
-# and exits non-zero on any drift. It is a maintainer tool (cross-repository);
+# the Symfony floor, PHP-only service configuration, the tests/ layout with
+# suites by directory, upgrade guides at the root, ATX headings, the shared
+# file header, the backward-compatibility CI job and the files that must be
+# byte-identical to the template, and exits non-zero on any drift. It is a maintainer tool (cross-repository);
 # it is export-ignored and never shipped in the dist.
 
 set -uo pipefail
 
-# Active bundles to check (deprecated ones are intentionally excluded).
+# Active packages to check (deprecated ones are intentionally excluded).
 BUNDLES=(
   registry2-bundle
   google-authenticator-bundle
   phpqrcode-bundle
   tcpdf2-bundle
+  swiss-qr-bill
 )
+
+# Packages that are libraries, not Symfony bundles: no bundle class, no
+# services, no Symfony runtime dependency (their deviations are listed in
+# their CONTRIBUTING.md).
+LIBRARIES=(
+  swiss-qr-bill
+)
+
+# Files that must be byte-identical to the template's copy.
+IDENTICAL_FILES=(
+  .editorconfig
+  .gitignore
+  renovate.json
+  .claude/settings.json
+  .githooks/pre-commit
+)
+
+# Allowed entries directly under tests/.
+TEST_DIRS="Unit Integration Support fixtures"
+
+# Symfony floor of every symfony/* constraint (require and require-dev).
+REQUIRED_SYMFONY="^7.4 || ^8.0"
 
 # Files every active bundle must ship.
 REQUIRED_FILES=(
@@ -44,6 +71,8 @@ REQUIRED_FILES=(
   SECURITY.md
   CONTRIBUTING.md
   CLAUDE.md
+  .claude/settings.json
+  .githooks/pre-commit
   docs/index.md
   docs/test.md
 )
@@ -55,6 +84,10 @@ FORBIDDEN_FILES=(
   docs/MODERNIZATION.md
   docs/EXECUTION_PLAN.md
   docs/changes.md
+  UPGRADE.md
+  config/services.yaml
+  config/services.yml
+  config/services.xml
 )
 
 # composer scripts every bundle must define.
@@ -72,32 +105,45 @@ REQUIRED_DEV=(
   "phpunit/phpunit=^12.0 || ^13.0"
 )
 
-# Documented per-bundle deviations from REQUIRED_DEV: "bundle|package=constraint".
-# tcpdf2-bundle stays on PHP 8.2 (see PHP_OVERRIDES), and PHPUnit 12+ needs
-# PHP 8.3, so it also allows PHPUnit 11 (see its rector.php / CI matrix).
-DEV_OVERRIDES=(
-  "tcpdf2-bundle|phpunit/phpunit=^11.0 || ^12.0 || ^13.0"
-)
+# Documented per-package deviations from REQUIRED_DEV: "bundle|package=constraint".
+# None since 2026-12-13 (tcpdf2-bundle moved to PHP 8.3 and PHPUnit 12).
+DEV_OVERRIDES=()
 
 # PHP floor (require.php). Rector's set and PHPStan's phpVersion must match it.
 REQUIRED_PHP=">=8.3"
 
-# Documented per-bundle deviations from REQUIRED_PHP: "bundle|constraint".
-# tcpdf2-bundle: deliberate, documented in its CLAUDE.md (tc-lib-pdf supports
-# PHP 8.2); decided by the maintainer on 2026-11-29.
 # Newest PHP in the CI matrix: the upper end of PHPStan's phpVersion range.
 PHPSTAN_MAX=80500
 
-PHP_OVERRIDES=(
-  "tcpdf2-bundle|>=8.2"
-)
+# Documented per-package deviations from REQUIRED_PHP: "bundle|constraint".
+# None since 2026-12-13 (the maintainer moved tcpdf2-bundle to PHP 8.3).
+PHP_OVERRIDES=()
 
 # Resolve the container root = parent of this script's bundle.
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
+TEMPLATE="$ROOT/registry2-bundle"
+
 fail=0
 note() { printf '  \033[31m✗ %s\033[0m\n' "$1"; fail=1; }
+
+is_library() {
+  local l
+  for l in "${LIBRARIES[@]}"; do [ "$l" = "$1" ] && return 0; done
+  return 1
+}
+
+# Print "file:line" of every Setext heading (a text line underlined with === or
+# ---) outside fenced code blocks; a --- after a blank line is a rule, not one.
+setext_headings() {
+  awk '
+    /^```/ { fence = !fence; prev = ""; next }
+    fence { next }
+    /^(=+|-+)[[:space:]]*$/ && prev ~ /[^[:space:]]/ && prev !~ /^([|#>*-]|[[:space:]])/ { print FILENAME ":" FNR }
+    { prev = $0 }
+  ' "$@"
+}
 
 # Read a value from a bundle's composer.json via PHP (always available here).
 composer_get() {
@@ -231,7 +277,7 @@ for b in "${BUNDLES[@]}"; do
       foreach ($j["customManagers"] ?? [] as $m) {
         if (($m["customType"] ?? "") === "regex" && isset($m["depNameTemplate"])) { $managed[] = $m["depNameTemplate"]; }
       }
-      foreach (["composer", "composer-require-checker", "composer-unused"] as $t) {
+      foreach (["composer", "composer-require-checker", "composer-unused", "backward-compatibility-check"] as $t) {
         if (!in_array($t, $managed, true)) { echo "renovate.json: no regex customManager (depNameTemplate \"$t\") for the setup-php tool pin\n"; }
       }
     ' "$rj")
@@ -261,8 +307,107 @@ for b in "${BUNDLES[@]}"; do
   fi
   grep -qE '^/\.githooks[[:space:]]+export-ignore' "$dir/.gitattributes" 2>/dev/null || note ".gitattributes: /.githooks not export-ignored"
 
+  # Shared files are byte-identical to the template's copy.
+  if [ "$b" != "registry2-bundle" ]; then
+    for f in "${IDENTICAL_FILES[@]}"; do
+      [ -f "$dir/$f" ] && [ -f "$TEMPLATE/$f" ] && ! cmp -s "$dir/$f" "$TEMPLATE/$f" \
+        && note "$f differs from registry2-bundle/$f (must be byte-identical)"
+    done
+  fi
+
+  # tests/ layout: Unit, Integration, Support, fixtures - no test files at the
+  # top level, and the PHPUnit suites select directories, never file lists.
+  if [ -d "$dir/tests" ]; then
+    for e in "$dir"/tests/*; do
+      [ -e "$e" ] || continue
+      n="${e##*/}"
+      case " $TEST_DIRS " in
+        *" $n "*) [ -d "$e" ] || note "tests/$n must be a directory" ;;
+        *) note "tests/$n: only $TEST_DIRS belong directly under tests/" ;;
+      esac
+    done
+    [ -d "$dir/tests/Unit" ] || note "tests/Unit missing"
+  fi
+  if [ -f "$pu" ]; then
+    grep -qE '<testsuite[^>]*>' "$pu" && awk '/<testsuites>/,/<\/testsuites>/' "$pu" | grep -q '<file>' \
+      && note "phpunit.dist.xml: test suites list files (<file>); select tests/Unit, tests/Integration with <directory>"
+    grep -qE '<directory>tests/Unit</directory>' "$pu" || note "phpunit.dist.xml: suite unit must select <directory>tests/Unit</directory>"
+    [ -d "$dir/tests/Integration" ] && ! grep -qE '<directory>tests/Integration</directory>' "$pu" \
+      && note "phpunit.dist.xml: suite integration must select <directory>tests/Integration</directory>"
+  fi
+
+  # Shared file header in every PHP file, kept by PHP-CS-Fixer's header_comment.
+  grep -q "'header_comment'" "$dir/.php-cs-fixer.dist.php" 2>/dev/null || note ".php-cs-fixer.dist.php: header_comment rule missing"
+  header="This file is part of the jonasarts/$b package."
+  while IFS= read -r f; do
+    [ -n "$f" ] && note "file header missing ('$header'): ${f#"$dir"/}"
+  done < <(find "$dir/src" "$dir/tests" -name '*.php' -type f 2>/dev/null | while IFS= read -r f; do grep -qF "$header" "$f" || echo "$f"; done)
+
+  # The tool configs run on the PHP floor too: no PHP 8.4 "new X()->" there.
+  for f in .php-cs-fixer.dist.php rector.php; do
+    [ -f "$dir/$f" ] && grep -vE '^[[:space:]]*(//|\*|/\*|#)' "$dir/$f" | grep -qE '(^|[^(])new [A-Za-z\\]+\([^)]*\)->' \
+      && note "$f: 'new X()->' without parentheses is a parse error on PHP 8.3"
+  done
+  grep -q 'RenameMethodRector::class' "$dir/rector.php" 2>/dev/null \
+    || note "rector.php: RenameMethodRector must be skipped for tests/ (PHPUnit-13-only rewrites)"
+
+  # Markdown headings are ATX (#), never Setext underlines.
+  if [ -d "$dir/.git" ]; then
+    while IFS= read -r h; do
+      [ -n "$h" ] && note "Setext heading (use ATX '#'): ${h#"$dir"/}"
+    done < <(git -C "$dir" ls-files -- '*.md' | while IFS= read -r m; do [ -f "$dir/$m" ] && setext_headings "$dir/$m"; done)
+  fi
+
+  # Upgrade guides: UPGRADE-X.0.md at the root, shipped, linked from the README
+  # and docs/index.md; none under docs/.
+  for g in "$dir"/docs/UPGRADE*.md; do
+    [ -e "$g" ] && note "upgrade guide under docs/: ${g#"$dir"/} (belongs at the root as UPGRADE-X.0.md)"
+  done
+  for g in "$dir"/UPGRADE-*.md; do
+    [ -e "$g" ] || continue
+    n="${g##*/}"
+    case "$n" in
+      UPGRADE-[0-9]*.0.md) ;;
+      *) note "$n: upgrade guides are named UPGRADE-X.0.md" ;;
+    esac
+    grep -qF "]($n" "$dir/README.md" 2>/dev/null || note "README.md does not link $n"
+    grep -qF "](../$n" "$dir/docs/index.md" 2>/dev/null || note "docs/index.md does not link ../$n"
+    if [ -d "$dir/.git" ]; then
+      git -C "$dir" check-attr export-ignore -- "$n" | grep -qE ': (set|true)$' \
+        && note "$n must not be export-ignored (user documentation)"
+    fi
+  done
+  # A planned major ("Next release: X.0.0" under [Unreleased]) has its guide.
+  next="$(sed -n '/^## \[Unreleased\]/,/^## \[[0-9]/s/^Next release: \([0-9][0-9]*\)\.0\.0.*/\1/p' "$dir/CHANGELOG.md" 2>/dev/null | head -n 1)"
+  [ -n "$next" ] && [ ! -f "$dir/UPGRADE-$next.0.md" ] && note "CHANGELOG.md announces $next.0.0 but UPGRADE-$next.0.md is missing"
+
+  # CI: the backward-compatibility job, pinned like the other tools.
+  if [ -f "$ci" ]; then
+    grep -qE "tools:.*backward-compatibility-check:[0-9]+\.[0-9]+\.[0-9]+([,[:space:]]|$)" "$ci" \
+      || note "ci.yml: no backward-compatibility job (tools: backward-compatibility-check:X.Y.Z)"
+    grep -q 'roave-backward-compatibility-check --from=' "$ci" || note "ci.yml: roave-backward-compatibility-check is not run"
+  fi
+
   cj="$dir/composer.json"
   if [ -f "$cj" ]; then
+    # Symfony floor: every symfony/* constraint, also in require-dev.
+    while IFS= read -r msg; do
+      [ -n "$msg" ] && note "$msg"
+    done < <(php -r '
+      $j = json_decode(file_get_contents($argv[1]), true);
+      foreach (["require", "require-dev"] as $sec) {
+        foreach ($j[$sec] ?? [] as $pkg => $c) {
+          // packs and contracts are versioned on their own
+          if (str_starts_with($pkg, "symfony/") && !preg_match("/polyfill|-pack$|-contracts$/", $pkg) && $c !== $argv[2]) {
+            echo "$sec $pkg = \"$c\" (expected \"$argv[2]\")\n";
+          }
+        }
+      }
+    ' "$cj" "$REQUIRED_SYMFONY")
+    if is_library "$b"; then
+      php -r '$j = json_decode(file_get_contents($argv[1]), true); foreach ($j["require"] ?? [] as $p => $c) { if (str_starts_with($p, "symfony/")) { exit(1); } }' "$cj" \
+        || note "library requires a symfony/* package at runtime"
+    fi
     # No "version" field (Packagist derives it from the VCS tag).
     composer_get "$cj" "version" >/dev/null && note 'composer.json must not define a "version" field'
     # minimum-stability / prefer-stable / sort-packages.
@@ -281,7 +426,7 @@ for b in "${BUNDLES[@]}"; do
 
     # PHP floor, and the language level of Rector / PHPStan that goes with it.
     want_php="$REQUIRED_PHP"
-    for o in "${PHP_OVERRIDES[@]}"; do
+    for o in ${PHP_OVERRIDES[@]+"${PHP_OVERRIDES[@]}"}; do
       [ "${o%%|*}" = "$b" ] && want_php="${o#*|}"
     done
     have_php="$(composer_get "$cj" "require.php")"
@@ -304,7 +449,7 @@ for b in "${BUNDLES[@]}"; do
     for entry in "${REQUIRED_DEV[@]}"; do
       pkg="${entry%%=*}"
       want="${entry#*=}"
-      for o in "${DEV_OVERRIDES[@]}"; do
+      for o in ${DEV_OVERRIDES[@]+"${DEV_OVERRIDES[@]}"}; do
         [ "${o%%|*}" = "$b" ] && [ "$(o2="${o#*|}"; echo "${o2%%=*}")" = "$pkg" ] && want="${o#*=}"
       done
       have="$(composer_get "$cj" "require-dev.$pkg")"
@@ -318,4 +463,4 @@ if [ "$fail" -ne 0 ]; then
   printf '\033[31mdrift-lint: drift detected.\033[0m\n'
   exit 1
 fi
-printf '\033[32mdrift-lint: all bundles aligned with the gold standard.\033[0m\n'
+printf '\033[32mdrift-lint: all packages aligned with the gold standard.\033[0m\n'

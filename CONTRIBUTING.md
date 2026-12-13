@@ -166,18 +166,31 @@ which whitelists the symbols of the **optional** CRUD-UI / Doctrine integrations
 
 ## Drift lint
 
-`tools/drift-lint.sh` diffs every active bundle against this template: required
-files, forbidden process docs, composer scripts (incl. `fix` / `check` / `hooks`
-with descriptions), pinned dev-tool versions, the PHP floor with the matching
-Rector set and PHPStan `phpVersion`, the strict PHPUnit config (no
-`ignoreIndirectDeprecations`), SHA-pinned CI actions and exact CI-tool versions
-(Composer included), `persist-credentials: false` on every checkout, the
+`tools/drift-lint.sh` diffs every active package (the bundles and the library
+`swiss-qr-bill`) against this template: required files, forbidden process docs
+and YAML/XML service files, the files that must be byte-identical to
+registry2's copy (`.editorconfig`, `.gitignore`, `renovate.json`,
+`.claude/settings.json`, `.githooks/pre-commit`), composer scripts (incl.
+`fix` / `check` / `hooks` with descriptions), pinned dev-tool versions, the PHP
+floor with the matching Rector set and PHPStan `phpVersion`, the Symfony floor
+of every `symfony/*` constraint (packs, contracts and polyfills aside; a
+library requires none at runtime), the strict PHPUnit config (no
+`ignoreIndirectDeprecations`), the `tests/` layout (`Unit`, `Integration`,
+`Support`, `fixtures`) with suites selected by directory, the shared file header
+in every PHP file, no PHP 8.4 `new X()->` in the tool configs and the Rector
+`RenameMethodRector` skip, ATX headings in every tracked Markdown file, upgrade
+guides as shipped root `UPGRADE-X.0.md` files linked from README and
+`docs/index.md` (and present for an announced `Next release: X.0.0`),
+SHA-pinned CI actions and exact CI-tool versions (Composer included), the
+backward-compatibility job, `persist-credentials: false` on every checkout, the
 Renovate pin preset, the CI-tool custom managers and `minimumReleaseAge`, a
 shipped `SECURITY.md` with both sections, an executable, export-ignored
 `.githooks/pre-commit`, a finality sweep test, lowercase `tests/`, and the test
 kernel's `getProjectDir()` override and per-checkout (`xxh128`) temp dir.
-Documented per-bundle deviations live in `DEV_OVERRIDES` / `PHP_OVERRIDES`
-(currently: tcpdf2-bundle stays on PHP 8.2). Run it from the directory that holds all the bundle repos:
+Documented per-package deviations live in `DEV_OVERRIDES` / `PHP_OVERRIDES`
+(currently none) and, for the library, in `LIBRARIES`. The script stays
+compatible with the bash 3.2 of macOS. Run it from the directory that holds all
+the package repos:
 
 ```bash
 bash registry2-bundle/tools/drift-lint.sh
