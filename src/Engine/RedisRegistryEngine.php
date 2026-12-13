@@ -57,6 +57,8 @@ class RedisRegistryEngine implements RegistryEngineInterface
      * "<name><delimiter><type>" by any client. The registry facade applies the
      * same rule first (RuntimeException); this is the safeguard for direct
      * engine use.
+     *
+     * @throws InvalidArgumentException if the name contains the delimiter
      */
     private function assertWritableName(string $name): void
     {
@@ -86,6 +88,8 @@ class RedisRegistryEngine implements RegistryEngineInterface
 
     /**
      * Constructor.
+     *
+     * @throws InvalidArgumentException if the delimiter is empty or the client lacks a hash command
      */
     public function __construct(object $redis, private readonly string $prefix, string $registry_delimiter)
     {

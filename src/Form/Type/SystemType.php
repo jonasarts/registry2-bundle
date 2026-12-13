@@ -39,6 +39,8 @@ class SystemType extends AbstractType
 
     /**
      * @param array{mode: 'new'|'edit'|null, name_delimiter: non-empty-string, csrf_protection?: bool, csrf_token_manager?: object} $options
+     *
+     * @throws LogicException if the form has no CSRF protection
      */
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {

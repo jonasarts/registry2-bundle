@@ -26,8 +26,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8);
   the test code is typed accordingly.
 - PHPUnit reports every PHP error level (`error_reporting=-1`).
+- PHPStan checks the error surface: every method documents, with `@throws`, the
+  `RegistryException`s it throws (`missingCheckedExceptionInThrows`,
+  `tooWideThrowType`); the Redis engine's constructor and name check and the
+  CRUD UI forms' `buildForm()` now document theirs.
 - `tools/drift-lint.sh` checks PHPStan level `max` with `tests` in `paths` and
   `error_reporting=-1` in `phpunit.dist.xml` for every bundle.
+- `tools/drift-lint.sh` checks `exceptions.check.missingCheckedExceptionInThrows`
+  and `tooWideThrowType` in `phpstan.dist.neon` for every bundle that has
+  `src/Exception/`.
 
 ## [8.2.0] - 2026-11-29
 

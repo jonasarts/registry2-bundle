@@ -83,6 +83,15 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   (`Exception\RuntimeException extends \RuntimeException`), so existing
   `catch` blocks keep working. `tests/ExceptionContractTest.php` sweeps every
   `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
+- Error surface: PHPStan checks `@throws` (`exceptions.check.missingCheckedExceptionInThrows`
+  and `tooWideThrowType: true`; `checkedExceptionClasses`: the bundle's base
+  interface, plus the base interface of each dependency whose exceptions pass
+  through because its types are part of the bundle's API). Fix a finding by
+  documenting the exception with `@throws`. Only a checked exception that cannot
+  occur by construction gets a scoped `ignoreErrors` entry (identifier
+  `missingType.checkedException`, message, path) with the reason as a comment;
+  tests are exempt as a whole (`path: tests/*`). drift-lint checks both flags in
+  every bundle that has `src/Exception/`.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies. A suite that loads no Symfony code may also run lowest
   deps on 8.4/8.5 (Symfony 7.0 raises vendor deprecations there).

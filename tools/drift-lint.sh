@@ -8,7 +8,9 @@
 #
 # It checks every active bundle for the agreed structure, composer scripts,
 # pinned dev-tool versions, the PHP floor and language level, PHPStan on level
-# max over src and tests, the strict PHPUnit config (incl. error_reporting=-1), pinned CI actions/tools and Renovate settings, the local cleanup
+# max over src and tests (and the checked error surface where a bundle has its
+# own exceptions), the strict PHPUnit config (incl. error_reporting=-1), pinned
+# CI actions/tools and Renovate settings, the local cleanup
 # workflow (fix/check/hooks + pre-commit hook), the finality sweep test and the
 # per-checkout test-kernel temp dir, and exits non-zero on any drift. It is a
 # maintainer tool (cross-repository); it is export-ignored and never shipped in
@@ -170,6 +172,14 @@ for b in "${BUNDLES[@]}"; do
     done
     grep -qi 'baseline' "$ps" && note "phpstan.dist.neon: no baseline allowed"
     [ -n "$(find "$dir" -maxdepth 1 -name 'phpstan-baseline.*' -print -quit)" ] && note "PHPStan baseline file present"
+    # A bundle with its own exceptions checks its error surface: every method
+    # documents the exceptions it throws or passes through with @throws.
+    if [ -d "$dir/src/Exception" ]; then
+      for flag in missingCheckedExceptionInThrows tooWideThrowType; do
+        grep -qE "^[[:space:]]+$flag:[[:space:]]*true[[:space:]]*$" "$ps" \
+          || note "phpstan.dist.neon: exceptions.check.$flag: true missing (bundle has src/Exception/)"
+      done
+    fi
   fi
 
   # CI: every action pinned to a commit SHA with the version as comment, and the
