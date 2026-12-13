@@ -40,7 +40,9 @@ A **name** must not contain the configured `globals.delimiter` (default `:`):
 the defaults file uses `<key><delimiter><name>` paths and the Redis engine
 stores each value in a hash field `<name><delimiter><type>`. The rule is the
 same for both engines: `registryWrite()` / `systemWrite()` throw a
-`RuntimeException` ("delimiter is not allowed in name") and write nothing. Any
+`RuntimeException` ("delimiter is not allowed in name"; the bundle's
+`Exception\RuntimeException`, see [Exceptions](03-basic-usage.md#exceptions)) and
+write nothing. Any
 other character is allowed — with `delimiter: '|'`, `a:b` is a valid name and
 `a|b` is not. A **key** may contain the delimiter. The CRUD UI reports such a
 name as a form error.

@@ -15,7 +15,7 @@ namespace jonasarts\Bundle\RegistryBundle\Form\Type;
 
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
-use LogicException;
+use jonasarts\Bundle\RegistryBundle\Exception\LogicException;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\EnumType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;

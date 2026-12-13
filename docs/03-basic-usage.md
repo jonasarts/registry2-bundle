@@ -227,4 +227,20 @@ Delete a key
     $rm->systemDelete('App/Test', 'TestDate', 'd');
 ```
 
+Exceptions
+----------
+
+The bundle throws only its own exceptions. All of them implement
+`jonasarts\Bundle\RegistryBundle\Exception\RegistryException`, so one `catch`
+handles any error of the bundle:
+
+| Exception (`jonasarts\Bundle\RegistryBundle\Exception\…`) | Extends | Thrown when |
+|---|---|---|
+| `InvalidArgumentException` | `\InvalidArgumentException` | an empty delimiter, an unsupported redis client, or (Redis engine used directly) a name containing the delimiter |
+| `RuntimeException` | `\RuntimeException` | `registryWrite()` / `systemWrite()` get a name containing the delimiter |
+| `LogicException` | `\LogicException` | the CRUD UI forms are built without CSRF protection |
+
+Each class extends the SPL exception the bundle threw before 8.3, so existing
+`catch` blocks for those keep working.
+
 [Return to the index.](index.md)

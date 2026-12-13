@@ -86,6 +86,9 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
   `RegistryInterface` binding.
 - `FinalityConventionTest` — every concrete class in `src/` is final, marked
   `@final` or a listed exception (Doctrine entities, the bundle class).
+- `ExceptionContractTest` — sweeps `src/`: every `throw new` throws one of the
+  bundle's own exceptions (base interface `RegistryException`), and each of
+  them is final and extends the SPL exception of the same name.
 
 Run only the unit suite:
 
@@ -113,7 +116,8 @@ and scenario.
   service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
   are off by default; swept over delimiters (`:`, `|`, `::`) and both engines,
   a name containing the configured delimiter is rejected with the facade's
-  `RuntimeException` (exact class and message) and nothing is written, any
+  `Exception\RuntimeException` (exact class and message, an SPL
+  `RuntimeException`) and nothing is written, any
   other name (incl. `:` with another delimiter) and a key containing the
   delimiter round-trip through write, read, listing and delete.
 - `CrudUiTest` — `registry.ui.enabled: true` with the documented route import:
@@ -123,7 +127,7 @@ and scenario.
   edit require the form's CSRF token (422 otherwise), also when an application
   form type extension turns the `csrf_protection` default off for every form,
   and refuse to build when the application disabled form CSRF or a caller
-  passes `csrf_protection: false` (`LogicException`, both form types);
+  passes `csrf_protection: false` (`Exception\LogicException`, both form types);
   malformed and unknown key references are 404 on GET and on POST (with a valid
   CSRF token) and write nothing; a tampered edit POST writes only the key named
   in the URL; empty or negative user ids, names containing the configured

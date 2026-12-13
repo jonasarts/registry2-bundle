@@ -48,7 +48,8 @@ Routes exposed: `registry_index`, `registry_new`, `registry_edit`,
   ids (`registry_key_form` / `system_key_form`). A POST without a valid token
   re-renders the form with an error (HTTP 422) and writes nothing. If the
   application disabled CSRF for forms (`framework.form.csrf_protection: false`),
-  the forms refuse to build (`LogicException`) instead of silently running
+  the forms refuse to build (the bundle's `Exception\LogicException`, an SPL
+  `LogicException`) instead of silently running
   without protection.
 - **Edit changes the value only.** In edit mode the identity fields (user id,
   key, name, type) are disabled: they are shown, but submitted values for them

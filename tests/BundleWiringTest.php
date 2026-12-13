@@ -21,10 +21,10 @@ use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -151,8 +151,9 @@ final class BundleWiringTest extends BundleKernelTestCase
     /**
      * Both engines apply the same rule through the service (the facade): a
      * name containing the configured delimiter is rejected with the facade's
-     * RuntimeException (as in 8.1) and nothing is written; every other name,
-     * including one with ':' when another delimiter is configured, round-trips
+     * RuntimeException (an SPL RuntimeException, as in 8.1) and nothing is
+     * written; every other name, including one with ':' when another delimiter
+     * is configured, round-trips
      * through write, read, the listing and delete; a key containing the
      * delimiter round-trips too. Swept over delimiters and engines.
      */
@@ -185,9 +186,10 @@ final class BundleWiringTest extends BundleKernelTestCase
                                 $thrown = $e;
                             }
 
-                            // exactly the facade's exception (as in 8.1), not an engine's
+                            // exactly the facade's exception, not an engine's; still the SPL one of 8.1
                             $this->assertInstanceOf(Throwable::class, $thrown, $context.': '.$method.' was not rejected');
                             $this->assertSame(RuntimeException::class, $thrown::class, $context.': '.$method);
+                            $this->assertInstanceOf(\RuntimeException::class, $thrown, $context.': '.$method);
                             $this->assertSame('delimiter is not allowed in name', $thrown->getMessage(), $context.': '.$method);
                         }
 

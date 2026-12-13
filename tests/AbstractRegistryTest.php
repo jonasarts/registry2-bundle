@@ -7,12 +7,12 @@ namespace jonasarts\Bundle\RegistryBundle\Tests;
 use DateTimeImmutable;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use jonasarts\Bundle\RegistryBundle\Registry\AbstractRegistry;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\MockObject\Stub as StubObject;
 use PHPUnit\Framework\TestCase;
-use RuntimeException;
 
 /**
  * Concrete subclass so we can instantiate AbstractRegistry.

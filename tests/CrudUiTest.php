@@ -18,9 +18,9 @@ use DateTimeImmutable;
 use DateTimeZone;
 use Doctrine\ORM\EntityManagerInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\LogicException;
 use jonasarts\Bundle\RegistryBundle\Form\Type\RegistryType;
 use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
-use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
 use Symfony\Component\DomCrawler\Field\FormField;
@@ -867,6 +867,7 @@ final class CrudUiTest extends BundleKernelTestCase
 
                 $this->assertInstanceOf(LogicException::class, $thrown, $type.' '.$mode.' was built without CSRF protection');
                 $this->assertSame(LogicException::class, $thrown::class, $type.' '.$mode);
+                $this->assertInstanceOf(\LogicException::class, $thrown, $type.' '.$mode);
                 $this->assertSame(sprintf('The registry CRUD UI requires CSRF protection for forms: install symfony/security-csrf and enable framework.csrf_protection and framework.form.csrf_protection (%s).', $type), $thrown->getMessage(), $type.' '.$mode);
             }
         }

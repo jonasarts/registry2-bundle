@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Tests;
 
-use InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKey;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;

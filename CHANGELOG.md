@@ -7,8 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Own exceptions under one base interface,
+  `jonasarts\Bundle\RegistryBundle\Exception\RegistryException`:
+  `InvalidArgumentException`, `RuntimeException` and `LogicException`. Every
+  exception the bundle throws implements it, so one `catch` handles them all.
+
 ### Changed
 
+- `registryWrite()` / `systemWrite()` (name contains the delimiter) throw
+  `Exception\RuntimeException`, the CRUD UI forms without CSRF protection
+  `Exception\LogicException`, and the constructors / the Redis engine
+  `Exception\InvalidArgumentException`. Each extends the SPL exception thrown
+  before (same message), so existing `catch` blocks keep working; only code
+  that compares the exact class (`$e::class === \RuntimeException::class`)
+  notices the change.
 - PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8);
   the test code is typed accordingly.
 - PHPUnit reports every PHP error level (`error_reporting=-1`).

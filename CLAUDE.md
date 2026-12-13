@@ -77,6 +77,12 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   lower the level; fix findings. An `ignoreErrors` entry is allowed only for a
   finding that is correct by design (e.g. a lowest-deps `method_exists()`
   shim), scoped by `identifier` and `path`, with the reason as a comment.
+- Exceptions: the bundle throws only its own exceptions, all under one base
+  interface (`Exception\RegistryException extends Throwable`). Each concrete
+  class is `final` and extends the SPL exception it replaces
+  (`Exception\RuntimeException extends \RuntimeException`), so existing
+  `catch` blocks keep working. `tests/ExceptionContractTest.php` sweeps every
+  `throw new` in `src/`; never throw `\Exception` or a bare SPL exception.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies. A suite that loads no Symfony code may also run lowest
   deps on 8.4/8.5 (Symfony 7.0 raises vendor deprecations there).

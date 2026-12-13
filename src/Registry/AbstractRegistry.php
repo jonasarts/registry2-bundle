@@ -14,10 +14,10 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Registry;
 
 use DateTimeInterface;
-use InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
-use RuntimeException;
+use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
+use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use Symfony\Component\Yaml\Yaml;
 
 /**

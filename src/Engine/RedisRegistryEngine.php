@@ -13,10 +13,10 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Engine;
 
-use InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKey as RegKey;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey as SysKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use JsonException;
 use RedisException;
 

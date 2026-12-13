@@ -23,6 +23,7 @@
             <file>tests/EditableValueTest.php</file>
             <file>tests/RegistryExtensionTest.php</file>
             <file>tests/FinalityConventionTest.php</file>
+            <file>tests/ExceptionContractTest.php</file>
         </testsuite>
         <!-- Integration tests: live Redis / database (REGISTRY_DATABASE_URL); auto-skipped if absent -->
         <testsuite name="integration">
