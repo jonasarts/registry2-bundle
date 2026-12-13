@@ -12,11 +12,11 @@ use PHPUnit\Framework\TestCase;
 class EditableValueTest extends TestCase
 {
     /**
-     * Exposes the private trait method for testing.
+     * Calls the private trait method through a class that uses the trait.
      */
-    private function sut(): object
+    private function valueToString(RegistryKeyType $type, mixed $value): string
     {
-        return new class {
+        $sut = new class {
             use EditableValue;
 
             public function call(RegistryKeyType $type, mixed $value): string
@@ -24,32 +24,34 @@ class EditableValueTest extends TestCase
                 return $this->valueToString($type, $value);
             }
         };
+
+        return $sut->call($type, $value);
     }
 
     public function testNullBecomesEmptyString(): void
     {
-        $this->assertSame('', $this->sut()->call(RegistryKeyType::STRING, null));
+        $this->assertSame('', $this->valueToString(RegistryKeyType::STRING, null));
     }
 
     public function testStringIsReturnedAsIs(): void
     {
-        $this->assertSame('hello', $this->sut()->call(RegistryKeyType::STRING, 'hello'));
+        $this->assertSame('hello', $this->valueToString(RegistryKeyType::STRING, 'hello'));
     }
 
     public function testIntegerIsStringified(): void
     {
-        $this->assertSame('42', $this->sut()->call(RegistryKeyType::INTEGER, 42));
+        $this->assertSame('42', $this->valueToString(RegistryKeyType::INTEGER, 42));
     }
 
     public function testFloatIsStringified(): void
     {
-        $this->assertSame('0.5', $this->sut()->call(RegistryKeyType::FLOAT, 0.5));
+        $this->assertSame('0.5', $this->valueToString(RegistryKeyType::FLOAT, 0.5));
     }
 
     public function testBooleanIsStringified(): void
     {
-        $this->assertSame('1', $this->sut()->call(RegistryKeyType::BOOLEAN, true));
-        $this->assertSame('', $this->sut()->call(RegistryKeyType::BOOLEAN, false));
+        $this->assertSame('1', $this->valueToString(RegistryKeyType::BOOLEAN, true));
+        $this->assertSame('', $this->valueToString(RegistryKeyType::BOOLEAN, false));
     }
 
     /**
@@ -67,7 +69,7 @@ class EditableValueTest extends TestCase
                 date_default_timezone_set($timezone);
                 foreach ([\PHP_INT_MIN >> 32, -1, 0, 1, 951_782_400, 1_711_846_800, 1_795_967_100, 2_147_483_648, 4_102_444_799] as $ts) {
                     foreach ([RegistryKeyType::DATE, RegistryKeyType::TIME] as $type) {
-                        $shown = $this->sut()->call($type, $ts);
+                        $shown = $this->valueToString($type, $ts);
                         $context = sprintf('%s, %s, %d: "%s"', $timezone, $type->name, $ts, $shown);
 
                         // the local time, or UTC where the local offset has seconds
@@ -84,13 +86,13 @@ class EditableValueTest extends TestCase
     public function testAlreadyStringDateIsLeftUntouched(): void
     {
         // a non-int DATE value falls through to the string branch
-        $this->assertSame('2013-10-16', $this->sut()->call(RegistryKeyType::DATE, '2013-10-16'));
+        $this->assertSame('2013-10-16', $this->valueToString(RegistryKeyType::DATE, '2013-10-16'));
     }
 
     public function testArrayIsJsonEncoded(): void
     {
         $data = ['a' => 'b', 'c' => 1];
 
-        $this->assertSame(json_encode($data, \JSON_THROW_ON_ERROR), $this->sut()->call(RegistryKeyType::ARRAY, $data));
+        $this->assertSame(json_encode($data, \JSON_THROW_ON_ERROR), $this->valueToString(RegistryKeyType::ARRAY, $data));
     }
 }

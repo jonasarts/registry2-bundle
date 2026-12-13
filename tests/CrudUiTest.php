@@ -23,6 +23,7 @@ use jonasarts\Bundle\RegistryBundle\Form\Type\SystemType;
 use LogicException;
 use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 use Symfony\Component\DomCrawler\Crawler;
+use Symfony\Component\DomCrawler\Field\FormField;
 use Symfony\Component\Form\Extension\Core\Type\FormType;
 use Symfony\Component\Form\FormFactoryInterface;
 use Symfony\Component\Security\Core\User\InMemoryUser;
@@ -122,7 +123,9 @@ final class CrudUiTest extends BundleKernelTestCase
         $crawler = $client->request('GET', '/registry/edit?user_id=3&key=app&name=color&type=s');
         $this->assertResponseIsSuccessful();
         $form = $crawler->selectButton('Save')->form();
-        $this->assertSame('blue', $form['registry[value]']->getValue());
+        $valueField = $form['registry[value]'];
+        $this->assertInstanceOf(FormField::class, $valueField);
+        $this->assertSame('blue', $valueField->getValue());
         $client->submit($form, ['registry[value]' => 'green']);
         $this->assertResponseRedirects('/registry/');
         $this->assertSame('green', $registry->registryRead(3, 'app', 'color', RegistryKeyType::STRING));

@@ -27,7 +27,10 @@ class RegistryExtensionTest extends TestCase
         // test container works across the whole supported Symfony range.
         $container->setParameter('kernel.environment', 'test');
         $container->setParameter('kernel.build_dir', sys_get_temp_dir());
-        (new RegistryBundle())->getContainerExtension()->load([$config], $container);
+
+        $extension = (new RegistryBundle())->getContainerExtension();
+        $this->assertNotNull($extension);
+        $extension->load([$config], $container);
 
         return $container;
     }
@@ -67,6 +70,7 @@ class RegistryExtensionTest extends TestCase
         $container = $this->load(['engine' => 'redis']);
 
         $redisArg = $container->getDefinition(RedisRegistry::class)->getArgument('$redis');
+        $this->assertInstanceOf(Reference::class, $redisArg);
         $this->assertSame('snc_redis.registry', (string) $redisArg);
     }
 

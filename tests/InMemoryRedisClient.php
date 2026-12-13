@@ -56,11 +56,17 @@ final class InMemoryRedisClient implements TestRedisClient
         return $new;
     }
 
+    /**
+     * @return array<string, string>
+     */
     public function hGetAll(string $key): array
     {
         return $this->hashes[$key] ?? [];
     }
 
+    /**
+     * @return list<string>
+     */
     public function keys(string $pattern): array
     {
         return array_values(array_filter(array_keys($this->hashes), static fn (string $k): bool => fnmatch($pattern, $k)));

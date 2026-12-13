@@ -27,7 +27,13 @@ interface TestRedisClient
 
     public function hSet(string $key, string $field, string $value): int|false;
 
+    /**
+     * @return array<string, string>
+     */
     public function hGetAll(string $key): array;
 
+    /**
+     * @return list<string>
+     */
     public function keys(string $pattern): array;
 }

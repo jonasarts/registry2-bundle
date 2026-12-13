@@ -9,6 +9,7 @@
          cacheDirectory=".phpunit.cache"
          defaultTestSuite="unit">
     <php>
+        <ini name="error_reporting" value="-1"/>
         <!-- quiet Symfony's default stderr logger in kernel tests -->
         <server name="SHELL_VERBOSITY" value="-1"/>
     </php>

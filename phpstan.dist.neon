@@ -3,12 +3,21 @@ includes:
     - vendor/phpstan/phpstan-doctrine/extension.neon
 
 parameters:
-    level: 8
+    level: max
     # the supported range, so syntax newer than the floor is reported
     phpVersion:
         min: 80300
         max: 80500
     paths:
         - src
+        - tests
+    ignoreErrors:
+        # Lowest-deps compatibility: the method_exists() checks pick the API of
+        # the installed doctrine/orm / doctrine/dbal (CI also runs the tests on
+        # lowest deps). PHPStan runs on the newest versions, where they are
+        # always true.
+        -
+            identifier: function.alreadyNarrowedType
+            path: tests/DoctrineRegistryIntegrationTest.php
     bootstrapFiles:
         - vendor/autoload.php

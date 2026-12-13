@@ -15,15 +15,19 @@ use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 
 class DoctrineRegistryEngineTest extends TestCase
 {
     /**
      * Creates an engine wired with the given em/repos. Unprovided dependencies default to stubs.
+     *
+     * @param EntityRepository<RegistryKeyEntity>|null $registryRepo
+     * @param EntityRepository<SystemKeyEntity>|null   $systemRepo
      */
     private function createEngine(
-        ?EntityManagerInterface $em = null,
+        (EntityManagerInterface&Stub)|null $em = null,
         ?EntityRepository $registryRepo = null,
         ?EntityRepository $systemRepo = null,
     ): DoctrineRegistryEngine {

@@ -7,8 +7,8 @@
 #   bash registry2-bundle/tools/drift-lint.sh
 #
 # It checks every active bundle for the agreed structure, composer scripts,
-# pinned dev-tool versions, the PHP floor and language level, the strict PHPUnit
-# config, pinned CI actions/tools and Renovate settings, the local cleanup
+# pinned dev-tool versions, the PHP floor and language level, PHPStan on level
+# max over src and tests, the strict PHPUnit config (incl. error_reporting=-1), pinned CI actions/tools and Renovate settings, the local cleanup
 # workflow (fix/check/hooks + pre-commit hook), the finality sweep test and the
 # per-checkout test-kernel temp dir, and exits non-zero on any drift. It is a
 # maintainer tool (cross-repository); it is export-ignored and never shipped in
@@ -157,6 +157,19 @@ for b in "${BUNDLES[@]}"; do
       grep -q "$attr=\"true\"" "$pu" || note "phpunit.dist.xml: $attr=\"true\" missing"
     done
     grep -q 'ignoreIndirectDeprecations' "$pu" && note "phpunit.dist.xml: ignoreIndirectDeprecations must not be used"
+    grep -qE '<ini[[:space:]]+name="error_reporting"[[:space:]]+value="-1"' "$pu" \
+      || note 'phpunit.dist.xml: <ini name="error_reporting" value="-1"/> missing'
+  fi
+
+  # PHPStan on the strictest level over src and tests, without a baseline.
+  ps="$dir/phpstan.dist.neon"
+  if [ -f "$ps" ]; then
+    grep -qE '^[[:space:]]+level:[[:space:]]*max[[:space:]]*$' "$ps" || note "phpstan.dist.neon: level must be max"
+    for p in src tests; do
+      grep -qE "^[[:space:]]+-[[:space:]]+$p[[:space:]]*$" "$ps" || note "phpstan.dist.neon: '$p' missing in paths"
+    done
+    grep -qi 'baseline' "$ps" && note "phpstan.dist.neon: no baseline allowed"
+    [ -n "$(find "$dir" -maxdepth 1 -name 'phpstan-baseline.*' -print -quit)" ] && note "PHPStan baseline file present"
   fi
 
   # CI: every action pinned to a commit SHA with the version as comment, and the

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- PHPStan analyses `src` and `tests` on level `max` (was: `src` on level 8);
+  the test code is typed accordingly.
+- PHPUnit reports every PHP error level (`error_reporting=-1`).
+- `tools/drift-lint.sh` checks PHPStan level `max` with `tests` in `paths` and
+  `error_reporting=-1` in `phpunit.dist.xml` for every bundle.
+
 ## [8.2.0] - 2026-11-29
 
 **Potentially breaking** (security fixes, see *Fixed* and *Security*):

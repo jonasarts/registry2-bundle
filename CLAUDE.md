@@ -68,10 +68,15 @@ all bundles aligned. This file and `CONTRIBUTING.md` are `export-ignore`d.
   unique per checkout, PHP version and dependency set
   (`sys_get_temp_dir().'/<bundle>/'.hash('xxh128', root|PHP_VERSION|mtime(installed.json))`),
   so no checkout loads a container compiled by another.
-- `phpunit.dist.xml` fails on warnings, deprecations and risky tests. Never relax
-  that (e.g. `ignoreIndirectDeprecations` also hid deprecations of the bundle's
-  own API); instead run lowest-deps jobs only where the old dependencies are
+- `phpunit.dist.xml` sets `<ini name="error_reporting" value="-1"/>` and fails
+  on warnings, deprecations and risky tests. Never relax that (e.g.
+  `ignoreIndirectDeprecations` also hid deprecations of the bundle's own API);
+  instead run lowest-deps jobs only where the old dependencies are
   deprecation-free (PHP 8.3).
+- PHPStan runs on `level: max` over `src` and `tests`. Never add a baseline or
+  lower the level; fix findings. An `ignoreErrors` entry is allowed only for a
+  finding that is correct by design (e.g. a lowest-deps `method_exists()`
+  shim), scoped by `identifier` and `path`, with the reason as a comment.
 - CI: unit and integration tests on PHP 8.3–8.5 with highest and on 8.3 with
   lowest dependencies. A suite that loads no Symfony code may also run lowest
   deps on 8.4/8.5 (Symfony 7.0 raises vendor deprecations there).

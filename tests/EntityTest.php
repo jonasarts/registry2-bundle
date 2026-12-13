@@ -146,6 +146,7 @@ class EntityTest extends TestCase
 
         $json = $entity->serialize();
         $data = json_decode($json, true);
+        $this->assertIsArray($data);
 
         $this->assertSame(10, $data['user_id']);
         $this->assertSame('app', $data['key']);
@@ -203,6 +204,7 @@ class EntityTest extends TestCase
 
         $json = $entity->serialize();
         $data = json_decode($json, true);
+        $this->assertIsArray($data);
 
         $this->assertSame('sys', $data['key']);
         $this->assertSame('timeout', $data['name']);

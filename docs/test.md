@@ -63,8 +63,9 @@ checks run against the working tree, not only the staged content.
 
 ## Test suites
 
-The suites are defined in `phpunit.dist.xml`, which fails on warnings,
-deprecations and risky tests.
+The suites are defined in `phpunit.dist.xml`, which reports every PHP error
+level (`error_reporting=-1`) and fails on warnings, deprecations and risky
+tests.
 
 ### unit — `tests/`
 
@@ -198,7 +199,8 @@ The covered sources are restricted to `src/` (see the `<source>` block in
 redis, MariaDB 11 and PostgreSQL 17 services; the Doctrine test runs once per
 database) on PHP 8.3 – 8.5 with highest and on 8.3 with lowest dependencies
 (Symfony 7.0 raises deprecations inside `vendor/` on 8.4+). The quality gates
-(PHPStan, `composer rector-check`, `composer cs-check`, …) run on PHP 8.4; the
+(PHPStan on level `max` over `src/` and `tests/`, `composer rector-check`,
+`composer cs-check`, …) run on PHP 8.4; the
 PHP 8.3 language level is enforced by Rector's `php83` set and PHPStan's
 `phpVersion: 80300`. A green pipeline is the release gate.
 
