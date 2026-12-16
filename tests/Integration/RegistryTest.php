@@ -17,9 +17,11 @@ use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
+use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
 use PHPUnit\Framework\TestCase;
 use Redis;
 use RedisException;
+use stdClass;
 
 /**
  * End-to-end integration test for RedisRegistry against a real redis server.
@@ -223,5 +225,49 @@ class RegistryTest extends TestCase
         } finally {
             $flush();
         }
+    }
+
+    /**
+     * The atomic Lua write script (phpredis rawCommand) against the real server.
+     */
+    public function testScriptedWriteCleansUpAtomically(): void
+    {
+        $registry = $this->registry;
+        $user = \PHP_INT_MAX;
+
+        $registry->registryWrite(0, 'grid', 'cols', 'a', new stdClass());
+        $this->assertFalse($registry->registryWrite($user, 'grid', 'cols', 'a', new stdClass()));
+        $this->assertTrue($registry->registryWrite($user, 'grid', 'cols', 'a', []));
+        $this->assertSame('[]', $this->redis->hGet(self::PREFIX.'/registry/'.$user.'/grid', 'cols/a'));
+        $this->assertTrue($registry->registryWrite($user, 'grid', 'cols', 'a', new stdClass()));
+        $this->assertFalse($this->redis->hExists(self::PREFIX.'/registry/'.$user.'/grid', 'cols/a'));
+
+        $registry->registryWrite(0, 'ui', 'flag', 'b', true);
+        $registry->registryWrite($user, 'ui', 'flag', 'b', false);
+        $this->assertTrue($registry->registryWrite($user, 'ui', 'flag', 'b', '1'));
+        $this->assertFalse($registry->registryExists($user, 'ui', 'flag', 'b'));
+    }
+
+    /**
+     * The Lua read script against the real server.
+     */
+    public function testScriptedResolveReadsBothUsersInOneScript(): void
+    {
+        $registry = $this->registry;
+        $user = 2 ** 62 + 1;
+
+        $registry->registryWrite(0, 'ui', 'theme', 's', 'light');
+        $registry->registryWrite($user, 'ui', 'theme', 's', 'blue');
+        $registry->registryWrite(0, 'grid', 'cols', 'a', ['filters' => new stdClass()]);
+
+        $resolved = $registry->registryResolveMany($user, [
+            'theme' => ['ui', 'theme', 's'],
+            'cols' => ['grid', 'cols', 'a'],
+            'none' => ['ui', 'none', 's'],
+        ], json_objects: true);
+
+        $this->assertSame(['blue', ValueSource::USER, 'blue', 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userRaw, $resolved['theme']->userZeroRaw]);
+        $this->assertSame([ValueSource::USER_ZERO, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
+        $this->assertSame([null, ValueSource::NONE, null, null], [$resolved['none']->value, $resolved['none']->source, $resolved['none']->userRaw, $resolved['none']->userZeroRaw]);
     }
 }

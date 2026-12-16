@@ -14,10 +14,17 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Registry;
 
 use DateTimeInterface;
+use jonasarts\Bundle\RegistryBundle\Engine\AtomicRegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
+use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
+use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
 use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
+use jonasarts\Bundle\RegistryBundle\Value\ResolvedValue;
+use jonasarts\Bundle\RegistryBundle\Value\ValueCodec;
+use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use JsonException;
 use Symfony\Component\Yaml\Yaml;
 
 /**
@@ -25,7 +32,7 @@ use Symfony\Component\Yaml\Yaml;
  *
  * This class contains the business logic for registry keys.
  */
-abstract class AbstractRegistry implements RegistryInterface
+abstract class AbstractRegistry implements ResolvingRegistryInterface
 {
     protected RegistryEngineInterface $engine;
 
@@ -169,7 +176,16 @@ abstract class AbstractRegistry implements RegistryInterface
     }
 
     /**
-     * @throws RuntimeException
+     * Writes the value; for a user other than 0, a value equal to user 0's
+     * value (else to the defaults file's) is not stored and the user's own
+     * value is deleted instead. Values are compared by their stored form
+     * ({@see ValueCodec::encode()}). With a built-in engine, comparison and
+     * write are one atomic step and nothing else is flushed.
+     *
+     * @return bool true if the value was stored or the user's own value deleted
+     *
+     * @throws RegistryException with RuntimeException if the name contains the delimiter
+     * @throws JsonException     if the value cannot be encoded as JSON
      */
     public function registryWrite(int $user_id, string $key, string $name, string|RegistryKeyType $type, mixed $value): bool
     {
@@ -178,10 +194,18 @@ abstract class AbstractRegistry implements RegistryInterface
         }
 
         $internal_type = $this->optimizeType($type);
+        $raw = ValueCodec::encode($internal_type, $value);
+        $fallback_raw = 0 !== $user_id ? $this->defaultsFileRaw($key, $name, $internal_type) : null;
 
+        if ($this->engine instanceof AtomicRegistryEngineInterface) {
+            return WriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
+        }
+
+        // engines without atomic support: the same steps one by one
         if (0 !== $user_id) {
-            $result = $this->registryRead(0, $key, $name, $internal_type);
-            if (null !== $result && $result === $value) {
+            $shared = $this->engine->registryRead(0, $key, $name, $internal_type);
+            $reference = is_string($shared) ? $shared : $fallback_raw;
+            if ($reference === $raw) {
                 return $this->registryDelete($user_id, $key, $name, $internal_type);
             }
         }
@@ -194,7 +218,61 @@ abstract class AbstractRegistry implements RegistryInterface
     }
 
     /**
-     * @throws RuntimeException
+     * @throws RegistryException
+     */
+    public function registryResolve(int $user_id, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): ResolvedValue
+    {
+        return $this->registryResolveMany($user_id, [[$key, $name, $type]], $json_objects)[0];
+    }
+
+    /**
+     * @template K of array-key
+     *
+     * @param array<K, array{string, string, string|RegistryKeyType}> $entries
+     *
+     * @return array<K, ResolvedValue>
+     *
+     * @throws RegistryException
+     */
+    public function registryResolveMany(int $user_id, array $entries, bool $json_objects = false): array
+    {
+        $typed = [];
+        foreach ($entries as $index => [$key, $name, $type]) {
+            $typed[$index] = [$key, $name, $this->optimizeType($type)];
+        }
+
+        if ($this->engine instanceof AtomicRegistryEngineInterface) {
+            $raws = $this->engine->registryReadRaw($user_id, $typed);
+        } else {
+            $raws = [];
+            foreach ($typed as $index => [$key, $name, $type]) {
+                $own = $this->engine->registryRead($user_id, $key, $name, $type);
+                $shared = 0 === $user_id ? $own : $this->engine->registryRead(0, $key, $name, $type);
+                $raws[$index] = [is_string($own) ? $own : null, is_string($shared) ? $shared : null];
+            }
+        }
+
+        $resolved = [];
+        foreach ($typed as $index => [$key, $name, $type]) {
+            [$own, $shared] = $raws[$index] ?? [null, null];
+
+            if (null !== $own) {
+                $resolved[$index] = new ResolvedValue(ValueCodec::decode($type, $own, $json_objects), ValueSource::USER, $own, $own, $shared);
+            } elseif (null !== $shared) {
+                $resolved[$index] = new ResolvedValue(ValueCodec::decode($type, $shared, $json_objects), ValueSource::USER_ZERO, $shared, null, $shared);
+            } elseif ($this->use_yaml && isset($this->yaml['registry']) && array_key_exists($key.$this->delimiter.$name, $this->yaml['registry'])) {
+                $resolved[$index] = new ResolvedValue($this->readDefaultKeyValue('registry', $key, $name, $type, $json_objects), ValueSource::DEFAULTS_FILE, null, null, null);
+            } else {
+                $resolved[$index] = new ResolvedValue(null, ValueSource::NONE, null, null, null);
+            }
+        }
+
+        return $resolved;
+    }
+
+    /**
+     * @throws RegistryException with RuntimeException if the name contains the delimiter
+     * @throws JsonException     if the value cannot be encoded as JSON
      */
     public function rw(int $uid, string $k, string $n, string|RegistryKeyType $t, mixed $v): bool
     {
@@ -309,7 +387,24 @@ abstract class AbstractRegistry implements RegistryInterface
         return $this->engine->systemAll();
     }
 
-    private function readDefaultKeyValue(string $scope, string $key, string $name, string|RegistryKeyType $type): mixed
+    /**
+     * The stored form the defaults file's value would have if user 0 had
+     * stored it; null if the file has none.
+     *
+     * @throws JsonException
+     */
+    private function defaultsFileRaw(string $key, string $name, RegistryKeyType $type): ?string
+    {
+        $path = $key.$this->delimiter.$name;
+
+        if (!$this->use_yaml || !isset($this->yaml['registry']) || !array_key_exists($path, $this->yaml['registry'])) {
+            return null;
+        }
+
+        return ValueCodec::encode($type, $this->yaml['registry'][$path]);
+    }
+
+    private function readDefaultKeyValue(string $scope, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): mixed
     {
         $path = $key.$this->delimiter.$name;
 
@@ -320,7 +415,7 @@ abstract class AbstractRegistry implements RegistryInterface
         $value = $this->yaml[$scope][$path];
 
         if (is_string($value)) {
-            return $this->decodeTypedValue($this->optimizeType($type), $value);
+            return ValueCodec::decode($this->optimizeType($type), $value, $json_objects);
         }
 
         return $this->normalizeDefaultValue($this->optimizeType($type), $value);
@@ -328,14 +423,7 @@ abstract class AbstractRegistry implements RegistryInterface
 
     private function decodeTypedValue(RegistryKeyType $type, string $value): mixed
     {
-        return match ($type) {
-            RegistryKeyType::INTEGER => (int) $value,
-            RegistryKeyType::BOOLEAN => (bool) $value,
-            RegistryKeyType::STRING => $value,
-            RegistryKeyType::FLOAT => (float) $value,
-            RegistryKeyType::DATE, RegistryKeyType::TIME => is_numeric($value) ? (int) $value : strtotime($value),
-            RegistryKeyType::ARRAY => json_decode($value, true),
-        };
+        return ValueCodec::decode($type, $value);
     }
 
     private function normalizeDefaultValue(RegistryKeyType $type, mixed $default): mixed

@@ -17,25 +17,63 @@ use jonasarts\Bundle\RegistryBundle\Entity\RegistryKey as RegKey;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKey as SysKey;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
+use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use JsonException;
 use RedisException;
 
 /**
  * RedisRegistryEngine.
  *
+ * registryReadRaw() and registryWriteRaw() run as one Lua script (EVAL) each:
+ * one round trip, and the write with its clean-up is atomic. That needs a
+ * client that can send raw commands (phpredis: `rawCommand()`) and a
+ * standalone, sentinel or replicated server. With `RedisCluster` (the user's
+ * and user 0's hashes lie in different slots) or a client with only the hash
+ * commands, the same steps run one by one: same result, but not atomic.
+ *
  * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
  *        Type-hint and mock RegistryEngineInterface instead.
  */
-class RedisRegistryEngine implements RegistryEngineInterface
+class RedisRegistryEngine implements AtomicRegistryEngineInterface
 {
     use StringifyValue;
 
     /**
-     * @var object phpredis client or predis client
+     * KEYS: user hash, user 0 hash; ARGV: field, value, has fallback ('0'/'1'), fallback.
+     * Returns 1 = stored, 2 = unchanged, 3 = removed.
+     */
+    private const string WRITE_SCRIPT = <<<'LUA'
+        local shared = redis.call('HGET', KEYS[2], ARGV[1])
+        if not shared and ARGV[3] == '1' then shared = ARGV[4] end
+        if shared == ARGV[2] then
+            return 2 + redis.call('HDEL', KEYS[1], ARGV[1])
+        end
+        redis.call('HSET', KEYS[1], ARGV[1], ARGV[2])
+        return 1
+        LUA;
+
+    /**
+     * KEYS: per entry the user hash and the user 0 hash; ARGV: per entry the field.
+     * Returns per entry both values (nil if none).
+     */
+    private const string READ_SCRIPT = <<<'LUA'
+        local result = {}
+        for i = 1, #ARGV do
+            result[2 * i - 1] = redis.call('HGET', KEYS[2 * i - 1], ARGV[i])
+            result[2 * i] = redis.call('HGET', KEYS[2 * i], ARGV[i])
+        end
+        return result
+        LUA;
+
+    /**
+     * @var object phpredis client (\Redis, \RedisCluster) or a client with the same hash methods
      */
     private readonly object $redis;
 
     private readonly string $delimiter;
+
+    /** whether the client can send the Lua scripts (rawCommand(), not a cluster) */
+    private readonly bool $scripts;
 
     private function getHashKey(string $key, ?int $user_id = null): string
     {
@@ -110,6 +148,30 @@ class RedisRegistryEngine implements RegistryEngineInterface
 
         $this->redis = $redis;
         $this->delimiter = $registry_delimiter;
+        $this->scripts = self::supportsScripts($redis);
+    }
+
+    /**
+     * Whether the client can send the Lua scripts: it needs rawCommand()
+     * (phpredis). A cluster keeps the user's and user 0's hash in
+     * different slots (CROSSSLOT), so RedisCluster takes the step-by-step path.
+     */
+    private static function supportsScripts(object $redis): bool
+    {
+        return !is_a($redis, 'RedisCluster') && method_exists($redis, 'rawCommand');
+    }
+
+    /**
+     * Run a Lua script in one round trip.
+     *
+     * @param list<string> $keys
+     * @param list<string> $args
+     */
+    private function evalScript(string $script, array $keys, array $args): mixed
+    {
+        $command = ['EVAL', $script, (string) \count($keys), ...$keys, ...$args];
+
+        return method_exists($this->redis, 'rawCommand') ? $this->redis->rawCommand(...$command) : null;
     }
 
     /**
@@ -152,6 +214,98 @@ class RedisRegistryEngine implements RegistryEngineInterface
         $this->assertWritableName($name);
 
         return false !== $this->redis->hSet($this->getHashKey($key, $user_id), $this->getField($name, $type), $this->stringify($value));
+    }
+
+    /**
+     * @template K of array-key
+     *
+     * @param array<K, array{string, string, RegistryKeyType}> $entries
+     *
+     * @return array<K, array{?string, ?string}>
+     *
+     * @throws RuntimeException if the server answers the script unexpectedly
+     */
+    public function registryReadRaw(int $user_id, array $entries): array
+    {
+        if ([] === $entries) {
+            return [];
+        }
+
+        $keys = [];
+        $fields = [];
+        foreach ($entries as [$key, $name, $type]) {
+            $keys[] = $this->getHashKey($key, $user_id);
+            $keys[] = $this->getHashKey($key, 0);
+            $fields[] = $this->getField($name, $type);
+        }
+
+        if ($this->scripts) {
+            $reply = $this->evalScript(self::READ_SCRIPT, $keys, $fields);
+            if (!is_array($reply) || \count($reply) !== \count($keys)) {
+                throw new RuntimeException('Unexpected reply of the registry read script.');
+            }
+
+            $values = array_map(static fn (mixed $value): ?string => is_string($value) ? $value : null, array_values($reply));
+        } else {
+            $values = [];
+            foreach ($keys as $i => $hashKey) {
+                $value = $this->redis->hGet($hashKey, $fields[intdiv($i, 2)]);
+                $values[] = is_string($value) ? $value : null;
+            }
+        }
+
+        $result = [];
+        $i = 0;
+        foreach (array_keys($entries) as $index) {
+            $result[$index] = [$values[$i] ?? null, $values[$i + 1] ?? null];
+            $i += 2;
+        }
+
+        return $result;
+    }
+
+    /**
+     * @throws InvalidArgumentException if the name contains the delimiter
+     * @throws RuntimeException         if the server answers the script unexpectedly
+     */
+    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): WriteOutcome
+    {
+        $this->assertWritableName($name);
+
+        $hashKey = $this->getHashKey($key, $user_id);
+        $field = $this->getField($name, $type);
+
+        if (0 === $user_id) {
+            $this->redis->hSet($hashKey, $field, $raw);
+
+            return WriteOutcome::STORED;
+        }
+
+        $sharedKey = $this->getHashKey($key, 0);
+
+        if ($this->scripts) {
+            $reply = $this->evalScript(self::WRITE_SCRIPT, [$hashKey, $sharedKey], [$field, $raw, null === $fallback_raw ? '0' : '1', $fallback_raw ?? '']);
+
+            return match (is_numeric($reply) ? (int) $reply : null) {
+                1 => WriteOutcome::STORED,
+                2 => WriteOutcome::UNCHANGED,
+                3 => WriteOutcome::REMOVED,
+                default => throw new RuntimeException('Unexpected reply of the registry write script.'),
+            };
+        }
+
+        $shared = $this->redis->hGet($sharedKey, $field);
+        $reference = is_string($shared) ? $shared : $fallback_raw;
+
+        if ($reference === $raw) {
+            $deleted = $this->redis->hDel($hashKey, $field);
+
+            return is_int($deleted) && $deleted > 0 ? WriteOutcome::REMOVED : WriteOutcome::UNCHANGED;
+        }
+
+        $this->redis->hSet($hashKey, $field, $raw);
+
+        return WriteOutcome::STORED;
     }
 
     /**

@@ -73,7 +73,17 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
 
 - `AbstractRegistryTest` — shared key/value behaviour across engines.
 - `DoctrineRegistryEngineTest` / `RedisRegistryEngineTest` — the two engine
-  implementations against mocked backends. `RedisRegistryEngineTest` also
+  implementations against mocked backends.
+- `RedisRegistryEngineScriptTest` — how the Redis engine calls its Lua scripts
+  (recorded `rawCommand()`, reply mapping, unexpected replies) and the
+  step-by-step path of `RedisCluster` and clients without `rawCommand()`.
+- `ResolvingRegistryTest` — `registryResolve()` / `registryResolveMany()` and
+  the write clean-up by stored form on the Redis registry (in-memory client)
+  and on an engine with only `RegistryEngineInterface` (the step-by-step path);
+  the scenarios live in `tests/Support/ResolvingRegistryTestCase.php`, the
+  Doctrine sweep is in the integration suite.
+- `ValueCodecTest` — the stored form (`ValueCodec::encode()` / `decode()`),
+  incl. `json_objects`. `RedisRegistryEngineTest` also
   sweeps delimiters (single/multi-character, prefixes containing them), names
   and keys containing the delimiter, and unparsable entries through the
   listings, delete and write (against the in-memory fake client).
@@ -111,7 +121,9 @@ and scenario.
   default engine, the entities are picked up by DoctrineBundle's auto-mapping,
   an application service gets `RegistryInterface` through autowiring, write /
   read / delete work through it (incl. `PHP_INT_MAX` user ids), the defaults
-  file is the last fallback, the Redis engine uses the configured client
+  file is the last fallback, `ResolvingRegistryInterface` autowires the same
+  registry service and resolves through it (both engines), the Redis engine
+  uses the configured client
   service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
   are off by default; swept over delimiters (`:`, `|`, `::`) and both engines,
   a name containing the configured delimiter is rejected with the facade's
@@ -142,37 +154,62 @@ and scenario.
   and negative floats; booleans; strings with whitespace; arrays) for registry
   and system keys with both engines.
 
+### integration — `tests/Integration/`: Doctrine on in-memory SQLite (no external service)
+
+These boot an EntityManager (`tests/Support/TestEntityManagerFactory.php`),
+whose lowest dependencies raise vendor deprecations on PHP 8.4+, so they belong
+to the integration suite:
+
+- `DoctrineRegistryEngineSqlTest` — the Doctrine engine on in-memory SQLite:
+  writes and deletes through DBAL (upsert, stored forms, `registryWriteRaw()`
+  outcomes against user 0 and the defaults-file fallback, an open transaction),
+  no flush of other pending EntityManager changes, the detach of a stale
+  managed entity, `registryReadRaw()` in one query (counted with the DBAL
+  logging middleware, chunks of 500), 64-bit user ids, and the generic
+  UPDATE/INSERT path of other platforms (DB2 SQL against SQLite).
+- `ResolvingDoctrineRegistryTest` — the scenarios of `ResolvingRegistryTest`
+  on the Doctrine registry and on the Doctrine engine behind only
+  `RegistryEngineInterface`, plus `registryResolveMany()` in one query.
+
 ### integration — `tests/Integration/`: live services (`RegistryTest`, `DoctrineRegistryIntegrationTest`)
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings
-and delete. It is opt-in: it runs only when `REDIS_HOST` is set (port
-`REDIS_PORT`, default `6379`), so a local run never writes to a redis it was
+and delete, and the Lua scripts of the atomic write and the resolution. It is
+opt-in: it runs only when `REDIS_HOST` is set (port `REDIS_PORT`, default
+`6379`), so a local run never writes to a redis it was
 not pointed at. It skips when `REDIS_HOST` is unset, the phpredis extension is
 missing or the server is not reachable; CI sets `REDIS_HOST` and runs it in a
 separate step with `--fail-on-skipped`, so an unreachable redis fails the job.
 **It deletes all keys under its prefix `bundle-test/`**, so point it at a
 throwaway redis.
 
-The bundle ships a `compose.yaml` to start redis locally:
+The bundle ships a `compose.yaml` that starts redis, MariaDB and PostgreSQL
+like the CI services. Their ports are deliberately not the defaults (`16379`,
+`13306`, `15432`, bound to `127.0.0.1`), so the tests never reach a server of
+another project that listens on the default port:
 
 ```bash
-docker compose up -d                              # start redis on 127.0.0.1:6379
-REDIS_HOST=127.0.0.1 composer test-integration    # run the integration suite incl. live redis
-docker compose down                               # stop
+docker compose up -d --wait                                       # start redis, MariaDB, PostgreSQL
+REDIS_HOST=127.0.0.1 REDIS_PORT=16379 composer test-integration   # integration suite incl. live redis
+docker compose down                                               # stop
 ```
 
 `DoctrineRegistryIntegrationTest`: the Doctrine engine against a **real**
-MariaDB or PostgreSQL database, incl. 64-bit user ids (`2^31`, `PHP_INT_MAX`)
-and a schema-in-sync check (the equivalent of `doctrine:schema:validate`). It
+MariaDB or PostgreSQL database, incl. 64-bit user ids (`2^31`, `2^62 + 1`,
+`PHP_INT_MAX`) and a schema-in-sync check (the equivalent of
+`doctrine:schema:validate`), plus the 8.4 write path on the real platform: the
+native upsert, the clean-up against user 0 with its shared lock, the savepoint
+inside an open transaction, `registryResolveMany()` in one query, no flush of
+other pending changes, and (PostgreSQL) a sequence id generator. It
 skips unless `REGISTRY_DATABASE_URL` is set. **The `registry` and `system`
 tables of that database are dropped and recreated**, so use a throwaway
 database:
 
 ```bash
-REGISTRY_DATABASE_URL='pdo-mysql://root:root@127.0.0.1:3306/registry_test' \
+REGISTRY_DATABASE_URL='pdo-mysql://root:root@127.0.0.1:13306/registry_test' \
     composer test-integration -- --filter DoctrineRegistryIntegrationTest
-REGISTRY_DATABASE_URL='pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test' \
+REGISTRY_DATABASE_URL='pdo-pgsql://postgres:postgres@127.0.0.1:15432/registry_test' \
     composer test-integration -- --filter DoctrineRegistryIntegrationTest
 ```
 

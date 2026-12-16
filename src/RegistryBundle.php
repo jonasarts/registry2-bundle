@@ -18,6 +18,7 @@ use jonasarts\Bundle\RegistryBundle\Controller\SystemController;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
+use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
 use Override;
 use Symfony\Component\Config\Definition\Configurator\DefinitionConfigurator;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
@@ -99,8 +100,9 @@ class RegistryBundle extends AbstractBundle
         // services file - nothing would be left in it.
         //
         // Register exactly one registry implementation for the chosen engine and
-        // bind RegistryInterface to it. Redis is only wired when selected, so
-        // there is no hard dependency on a redis client (nor snc/redis-bundle).
+        // bind RegistryInterface and ResolvingRegistryInterface to it. Redis is
+        // only wired when selected, so there is no hard dependency on a redis
+        // client (nor snc/redis-bundle).
         if ('redis' === $config['engine']) {
             $this->registerRedisEngine($builder, $config['redis']['client_service']);
         } else {
@@ -124,6 +126,7 @@ class RegistryBundle extends AbstractBundle
 
         $container->setDefinition(DoctrineRegistry::class, $definition);
         $container->setAlias(RegistryInterface::class, DoctrineRegistry::class);
+        $container->setAlias(ResolvingRegistryInterface::class, DoctrineRegistry::class);
     }
 
     private function registerRedisEngine(ContainerBuilder $container, string $clientService): void
@@ -138,6 +141,7 @@ class RegistryBundle extends AbstractBundle
 
         $container->setDefinition(RedisRegistry::class, $definition);
         $container->setAlias(RegistryInterface::class, RedisRegistry::class);
+        $container->setAlias(ResolvingRegistryInterface::class, RedisRegistry::class);
     }
 
     private function registerUiControllers(ContainerBuilder $container, string $baseTemplate, string $adminRole): void

@@ -1,23 +1,55 @@
 # Local development infrastructure for the integration test suite.
 #
-# The `integration` PHPUnit suite (tests/Integration/RegistryTest.php) exercises the
-# RedisRegistry against a real redis server. That test is opt-in (it runs only
-# when REDIS_HOST is set), so this file is purely a developer convenience.
+# The live parts of the `integration` PHPUnit suite are opt-in: the redis tests
+# run only when REDIS_HOST is set, the database tests only when
+# REGISTRY_DATABASE_URL is set. This file is purely a developer convenience and
+# mirrors the CI services (.github/workflows/ci.yml).
+#
+# The ports are deliberately not the defaults (6379 / 3306 / 5432): the tests
+# delete keys and drop tables, so they must never reach a server of another
+# project that happens to listen on the default port.
 #
 # Usage:
-#   docker compose up -d                              # start redis on 127.0.0.1:6379
-#   REDIS_HOST=127.0.0.1 composer test-integration    # run the integration suite
-#   docker compose down                               # stop
-#
-# Connection is configured via REDIS_HOST / REDIS_PORT (port default 6379),
-# matching the CI workflow (.github/workflows/ci.yml).
+#   docker compose up -d --wait
+#   REDIS_HOST=127.0.0.1 REDIS_PORT=16379 composer test-integration
+#   REGISTRY_DATABASE_URL='pdo-mysql://root:root@127.0.0.1:13306/registry_test' composer test-integration
+#   REGISTRY_DATABASE_URL='pdo-pgsql://postgres:postgres@127.0.0.1:15432/registry_test' composer test-integration
+#   docker compose down
+name: registry2-bundle-test
+
 services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:16379:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
+
+  mariadb:
+    image: mariadb:11
+    environment:
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: registry_test
+    ports:
+      - "127.0.0.1:13306:3306"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: registry_test
+    ports:
+      - "127.0.0.1:15432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
