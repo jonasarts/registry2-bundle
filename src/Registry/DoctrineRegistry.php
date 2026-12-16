@@ -21,7 +21,8 @@ use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
  *
  * Implementation of AbstractRegistry using doctrine for persistence.
  *
- * Final since 9.0. Type-hint and mock DoctrineRegistryInterface (or RegistryInterface).
+ * Final since 9.0. Type-hint and mock DoctrineRegistryInterface (or RegistryInterface), or
+ * ListingRegistryInterface to list names (9.1).
  */
 final class DoctrineRegistry extends AbstractRegistry implements DoctrineRegistryInterface
 {

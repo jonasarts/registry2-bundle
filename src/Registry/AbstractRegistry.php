@@ -15,8 +15,10 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 
 use DateTimeInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\AtomicRegistryEngineInterface;
+use jonasarts\Bundle\RegistryBundle\Engine\ListingRegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
@@ -32,7 +34,7 @@ use Symfony\Component\Yaml\Yaml;
  *
  * This class contains the business logic for registry keys.
  */
-abstract class AbstractRegistry implements ResolvingRegistryInterface
+abstract class AbstractRegistry implements ListingRegistryInterface
 {
     protected RegistryEngineInterface $engine;
 
@@ -293,6 +295,34 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
     public function registryAll(): array
     {
         return $this->engine->registryAll();
+    }
+
+    /**
+     * With an engine without {@see ListingRegistryEngineInterface}, the names
+     * are taken from registryAll() (every stored value is loaded): its entries
+     * that implement RegistryKeyInterface count.
+     *
+     * @return list<string>
+     *
+     * @throws RegistryException
+     */
+    public function registryNames(int $user_id, string $key): array
+    {
+        if ($this->engine instanceof ListingRegistryEngineInterface) {
+            $names = $this->engine->registryNames($user_id, $key);
+        } else {
+            $names = [];
+            foreach ($this->engine->registryAll() as $entry) {
+                if ($entry instanceof RegistryKeyInterface && $entry->getUserId() === $user_id && $entry->getKey() === $key) {
+                    $names[] = $entry->getName();
+                }
+            }
+        }
+
+        $names = array_unique($names, \SORT_STRING);
+        sort($names, \SORT_STRING);
+
+        return $names;
     }
 
     public function systemExists(string $key, string $name, string|RegistryKeyType $type): bool

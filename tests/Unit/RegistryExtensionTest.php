@@ -16,6 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Tests\Unit;
 use jonasarts\Bundle\RegistryBundle\Controller\RegistryController;
 use jonasarts\Bundle\RegistryBundle\Controller\SystemController;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
+use jonasarts\Bundle\RegistryBundle\Registry\ListingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
@@ -61,6 +62,7 @@ class RegistryExtensionTest extends TestCase
         $this->assertTrue($container->hasAlias(RegistryInterface::class));
         $this->assertSame(DoctrineRegistry::class, (string) $container->getAlias(RegistryInterface::class));
         $this->assertSame(DoctrineRegistry::class, (string) $container->getAlias(ResolvingRegistryInterface::class));
+        $this->assertSame(DoctrineRegistry::class, (string) $container->getAlias(ListingRegistryInterface::class));
     }
 
     public function testRedisEngineIsWiredWithConfiguredClientService(): void
@@ -71,6 +73,7 @@ class RegistryExtensionTest extends TestCase
         $this->assertFalse($container->hasDefinition(DoctrineRegistry::class));
         $this->assertSame(RedisRegistry::class, (string) $container->getAlias(RegistryInterface::class));
         $this->assertSame(RedisRegistry::class, (string) $container->getAlias(ResolvingRegistryInterface::class));
+        $this->assertSame(RedisRegistry::class, (string) $container->getAlias(ListingRegistryInterface::class));
 
         $redisArg = $container->getDefinition(RedisRegistry::class)->getArgument('$redis');
         $this->assertInstanceOf(Reference::class, $redisArg);

@@ -16,6 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle;
 use jonasarts\Bundle\RegistryBundle\Controller\RegistryController;
 use jonasarts\Bundle\RegistryBundle\Controller\SystemController;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
+use jonasarts\Bundle\RegistryBundle\Registry\ListingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
@@ -100,7 +101,7 @@ class RegistryBundle extends AbstractBundle
         // services file - nothing would be left in it.
         //
         // Register exactly one registry implementation for the chosen engine and
-        // bind RegistryInterface and ResolvingRegistryInterface to it. Redis is
+        // bind RegistryInterface, ResolvingRegistryInterface and ListingRegistryInterface to it. Redis is
         // only wired when selected, so there is no hard dependency on a redis
         // client (nor snc/redis-bundle).
         if ('redis' === $config['engine']) {
@@ -127,6 +128,7 @@ class RegistryBundle extends AbstractBundle
         $container->setDefinition(DoctrineRegistry::class, $definition);
         $container->setAlias(RegistryInterface::class, DoctrineRegistry::class);
         $container->setAlias(ResolvingRegistryInterface::class, DoctrineRegistry::class);
+        $container->setAlias(ListingRegistryInterface::class, DoctrineRegistry::class);
     }
 
     private function registerRedisEngine(ContainerBuilder $container, string $clientService): void
@@ -142,6 +144,7 @@ class RegistryBundle extends AbstractBundle
         $container->setDefinition(RedisRegistry::class, $definition);
         $container->setAlias(RegistryInterface::class, RedisRegistry::class);
         $container->setAlias(ResolvingRegistryInterface::class, RedisRegistry::class);
+        $container->setAlias(ListingRegistryInterface::class, RedisRegistry::class);
     }
 
     private function registerUiControllers(ContainerBuilder $container, string $baseTemplate, string $adminRole): void

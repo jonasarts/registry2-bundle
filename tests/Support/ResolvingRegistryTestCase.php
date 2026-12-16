@@ -17,7 +17,7 @@ use Closure;
 use DateTimeImmutable;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
-use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
+use jonasarts\Bundle\RegistryBundle\Registry\ListingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Value\RegistryResolvedValue;
 use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -25,7 +25,8 @@ use PHPUnit\Framework\TestCase;
 use stdClass;
 
 /**
- * The registry facade's resolution and its write clean-up. Each subclass sweeps
+ * The registry facade's resolution, its write clean-up and the name listing
+ * (registryNames()). Each subclass sweeps
  * them over its registries (a built-in one and the same engine behind only
  * RegistryEngineInterface, the step-by-step path): all must behave the same.
  */
@@ -37,12 +38,12 @@ abstract class ResolvingRegistryTestCase extends TestCase
     protected const int USER = 0x7A3F_0000_0000_1234;
 
     /**
-     * @return array<string, array{Closure(?string): ResolvingRegistryInterface}>
+     * @return array<string, array{Closure(?string): ListingRegistryInterface}>
      */
     abstract public static function registryProvider(): array;
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testResolveReportsTheSourceAndTheStoredValues(Closure $factory): void
@@ -68,7 +69,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     }
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testResolveManyKeepsKeysAndOrder(Closure $factory): void
@@ -92,7 +93,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     }
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testJsonObjectsKeepObjectsDistinctFromLists(Closure $factory): void
@@ -138,7 +139,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     }
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testTheCleanUpComparesStoredForms(Closure $factory): void
@@ -155,7 +156,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     }
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testWriteReturnsFalseOnlyWhenEqualAndNothingStored(Closure $factory): void
@@ -172,7 +173,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     /**
      * Without a value of user 0 the defaults file's value is the shared default.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testTheCleanUpFallsBackToTheDefaultsFile(Closure $factory): void
@@ -194,7 +195,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
      * The caller's default replaces the defaults file; user 0's value still
      * comes first.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testWriteDefaultCleansUpAgainstTheCallersDefault(Closure $factory): void
@@ -222,7 +223,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     /**
      * The caller's default is compared by its stored form, like user 0's value.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testTheCallersDefaultIsComparedByStoredForm(Closure $factory): void
@@ -241,7 +242,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
      * The clean-up is invisible to the reader: whether a value was stored or
      * cleaned up, it resolves to its stored form decoded.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testTheCallersDefaultResolvesAsIfUserZeroHadStoredIt(Closure $factory): void
@@ -264,7 +265,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
      * A default of null is a real default: stored form '' (the stored form of
      * null), the defaults file stays out.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testANullDefaultIsARealDefault(Closure $factory): void
@@ -286,7 +287,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     /**
      * User 0 always stores and never cleans up; its own row is USER.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testUserZeroIgnoresTheCallersDefault(Closure $factory): void
@@ -302,7 +303,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     /**
      * Entries with and without a caller's default (null included) in one call.
      *
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testResolveManyDefaultMixesEntriesWithAndWithoutDefault(Closure $factory): void
@@ -334,7 +335,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
     }
 
     /**
-     * @param Closure(?string): ResolvingRegistryInterface $factory
+     * @param Closure(?string): ListingRegistryInterface $factory
      */
     #[DataProvider('registryProvider')]
     public function testWriteDefaultRejectsANameWithTheDelimiter(Closure $factory): void
@@ -342,5 +343,81 @@ abstract class ResolvingRegistryTestCase extends TestCase
         $this->expectException(RuntimeException::class);
 
         $factory(null)->registryWriteDefault(self::USER, 'k', 'a:b', 's', 'x', 'y');
+    }
+
+    /**
+     * Only the user's own names under exactly this key: not user 0's, not the
+     * defaults file's, not another user's or hive's, not the system scope's.
+     *
+     * @param Closure(?string): ListingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testNamesListOnlyTheUsersOwnNamesOfTheKey(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS); // the defaults file has app:theme and app:count
+        $registry->registryWrite(self::USER, 'app', 'display.12.34', 's', 'wide');
+        $registry->registryWrite(self::USER, 'app', 'display.12.4', 'i', 3);
+        $registry->registryWrite(self::USER, 'app', 'empty', 's', '');
+        $registry->registryWrite(0, 'app', 'shared', 's', 'x');                  // user 0
+        $registry->registryWrite(self::USER + 1, 'app', 'other.user', 's', 'x'); // another user
+        $registry->registryWrite(self::USER, 'apps', 'other.hive', 's', 'x');    // another hive
+        $registry->registryWrite(self::USER, 'ap', 'prefix.hive', 's', 'x');     // a prefix of the hive
+        $registry->systemWrite('app', 'system', 's', 'x');                       // system scope
+
+        $this->assertSame(['display.12.34', 'display.12.4', 'empty'], $registry->registryNames(self::USER, 'app'));
+        $this->assertSame(['other.hive'], $registry->registryNames(self::USER, 'apps'));
+        $this->assertSame(['other.user'], $registry->registryNames(self::USER + 1, 'app'));
+        $this->assertSame([], $registry->registryNames(self::USER, 'none'));
+        $this->assertSame([], $registry->registryNames(self::USER + 2, 'app'));
+    }
+
+    /**
+     * User 0 is an ordinary caller: its own names, and nobody falls back to them.
+     *
+     * @param Closure(?string): ListingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testNamesOfUserZeroAreItsOwnWithoutFallback(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS);
+        $registry->registryWrite(0, 'ui', 'theme', 's', 'light');
+        $registry->registryWrite(0, 'ui', 'columns', 'a', ['a']);
+
+        $this->assertSame(['columns', 'theme'], $registry->registryNames(0, 'ui'));
+        $this->assertSame([], $registry->registryNames(self::USER, 'ui'));
+        $this->assertSame([], $registry->registryNames(0, 'app')); // the defaults file is no stored value
+
+        // a user's value equal to user 0's is cleaned up, so it is not listed
+        $registry->registryWrite(self::USER, 'ui', 'theme', 's', 'dark');
+        $this->assertSame(['theme'], $registry->registryNames(self::USER, 'ui'));
+        $registry->registryWrite(self::USER, 'ui', 'theme', 's', 'light');
+        $this->assertSame([], $registry->registryNames(self::USER, 'ui'));
+        $this->assertSame(['columns', 'theme'], $registry->registryNames(0, 'ui'));
+    }
+
+    /**
+     * Byte order (strcmp), no duplicates (a name stored with a second type is
+     * listed once), a deleted name is gone; users that differ only above
+     * bit 31 stay apart.
+     *
+     * @param Closure(?string): ListingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testNamesAreSortedByByteOrderAndUnique(Closure $factory): void
+    {
+        $registry = $factory(null);
+        $user = self::USER & 0xFFFF_FFFF; // same low 32 bits as self::USER
+        foreach (['b', 'B', 'a', '10', '9', 'ä', 'a.b', '_'] as $name) {
+            $registry->registryWrite(self::USER, 'sort', $name, 's', 'x');
+        }
+
+        $registry->registryWrite(self::USER, 'sort', 'a', 'i', 1); // second type of 'a' (Redis: a second field)
+        $registry->registryWrite($user, 'sort', 'low', 's', 'x');
+
+        $this->assertSame(['10', '9', 'B', '_', 'a', 'a.b', 'b', 'ä'], $registry->registryNames(self::USER, 'sort'));
+        $this->assertSame(['low'], $registry->registryNames($user, 'sort'));
+
+        $registry->registryDelete(self::USER, 'sort', 'b', 's');
+        $this->assertSame(['10', '9', 'B', '_', 'a', 'a.b', 'ä'], $registry->registryNames(self::USER, 'sort'));
     }
 }
