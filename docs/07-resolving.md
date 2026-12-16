@@ -7,7 +7,7 @@ for everybody (e.g. the operator's or customer's default), a user stores a
 value only where it differs from it. Since 9.0 the shared default can also
 come from the caller, e.g. a settings catalog with defaults in code (see
 [A default from the caller](#a-default-from-the-caller)). Since 9.1 it can
-also list the names a user has stored under a key (see
+also list the names a user (or the system scope) has stored under a key (see
 [List a user's own names](#list-a-users-own-names)).
 
 ## Inject the resolving registry
@@ -221,6 +221,26 @@ How the engines list:
   off: never `KEYS` or `SCAN`, so it also works on `RedisCluster`. A client
   without `hKeys()` reads the field names with `HGETALL`.
 
+### The system scope: `systemNames()`
+
+`systemNames(string $key): list<string>` lists the names of the **system**
+values stored under a key, by the same rules: no user values (not even user
+0's), no defaults file, sorted by byte order, each name once, `[]` for a key
+without system values. The key matches like it does for `systemRead()`.
+
+```php
+$this->registry->systemWrite('mail', 'host', 's', 'smtp.example.org');
+$this->registry->systemWrite('mail', 'port', 'i', 587);
+
+$this->registry->systemNames('mail'); // ['host', 'port']
+```
+
+Doctrine reads it with one query on the unique index `(systemkey, name)`
+(`SELECT name FROM system WHERE systemkey = ?`), Redis with one `HKEYS` on the
+system hash of the key.
+
+### Interfaces
+
 `DoctrineRegistryInterface` and `RedisRegistryInterface` do not extend
 `ListingRegistryInterface` in 9.x (that would break classes of your own that
 implement them). Type-hint and mock `ListingRegistryInterface` to list names.
@@ -239,11 +259,12 @@ only `RegistryEngineInterface` keeps working: the registry then runs the same
 steps through the plain methods (two reads per entry, not atomic).
 
 Likewise they implement `Engine\ListingRegistryEngineInterface`
-(`registryNames()`; it may return the names in any order and with duplicates,
-the registry sorts them and removes duplicates). Without it, the registry takes
-the names from `registryAll()`: the entries that implement
-`Entity\RegistryKeyInterface` and match user and key exactly. That gives the
-same result but loads every stored value, so implement the interface in an
+(`registryNames()`, `systemNames()`; they may return the names in any order and
+with duplicates, the registry sorts them and removes duplicates). Without it,
+the registry takes the names from `registryAll()` (the entries that implement
+`Entity\RegistryKeyInterface` and match user and key exactly) resp.
+`systemAll()` (the `Entity\SystemKeyInterface` entries of the key). That gives
+the same result but loads every stored value, so implement the interface in an
 engine that holds many values.
 
 [Return to the index.](index.md)

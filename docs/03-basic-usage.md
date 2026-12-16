@@ -86,7 +86,7 @@ string (for a boolean key `true` and `'1'` match, for an array key `{}` and `[]`
 do not); comparison and write are one atomic step and do not flush the
 EntityManager. See [Resolving values](07-resolving.md) for the details, for
 reading a value together with its origin and for listing the names a user has
-stored under a key (`registryNames()`).
+stored under a key (`registryNames()`; `systemNames()` for the system scope).
 
 ```php
     $rm = $this->registry; // injected RegistryInterface
