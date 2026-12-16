@@ -302,4 +302,58 @@ class RegistryTest extends TestCase
         $this->assertSame([true, RegistryValueSource::USER_ZERO], [$resolved['flag']->value, $resolved['flag']->source]);
         $this->assertSame(RegistryValueSource::NONE, $resolved['none']->source);
     }
+
+    /**
+     * registryNames() / systemNames() against the real server: one HKEYS on
+     * the user's resp. the system hash, no KEYS; only the names of exactly
+     * this scope and key.
+     */
+    public function testNamesReadOneHashWithoutKeys(): void
+    {
+        $user = (1 << 32) | self::USER; // differs from self::USER only above bit 31
+        $this->registry->registryWrite($user, 'display', 'node.2.field.10', RegistryKeyType::STRING, 'x');
+        $this->registry->registryWrite($user, 'display', 'node.10.field.2', RegistryKeyType::INTEGER, 4);
+        $this->registry->registryWrite($user, 'display', 'node.10.field.2', RegistryKeyType::STRING, 'second type');
+        $this->registry->registryWrite($user, 'display', 'empty', RegistryKeyType::STRING, '');
+        $this->registry->registryWrite(0, 'display', 'shared', RegistryKeyType::STRING, 'x');
+        $this->registry->registryWrite(self::USER, 'display', 'low', RegistryKeyType::STRING, 'x');
+        $this->registry->registryWrite($user, 'display/sub', 'sub.hive', RegistryKeyType::STRING, 'x');
+        $this->registry->systemWrite('display', 'system', RegistryKeyType::STRING, 'x');
+
+        $keysBefore = $this->commandCalls('keys');
+        $hkeysBefore = $this->commandCalls('hkeys');
+
+        $this->assertSame(['empty', 'node.10.field.2', 'node.2.field.10'], $this->registry->registryNames($user, 'display'));
+
+        $this->assertSame($keysBefore, $this->commandCalls('keys'));
+        $this->assertSame($hkeysBefore + 1, $this->commandCalls('hkeys'));
+
+        $this->assertSame(['shared'], $this->registry->registryNames(0, 'display'));
+        $this->assertSame(['low'], $this->registry->registryNames(self::USER, 'display'));
+        $this->assertSame(['sub.hive'], $this->registry->registryNames($user, 'display/sub'));
+        $this->assertSame([], $this->registry->registryNames(\PHP_INT_MAX, 'display'));
+        $this->assertSame([], $this->registry->registryNames($user, 'none'));
+
+        // the system scope: one HKEYS on its hash, no user values
+        $this->registry->systemWrite('display', 'mail.host', RegistryKeyType::STRING, 'x');
+        $keysBefore = $this->commandCalls('keys');
+        $hkeysBefore = $this->commandCalls('hkeys');
+        $this->assertSame(['mail.host', 'system'], $this->registry->systemNames('display'));
+        $this->assertSame($keysBefore, $this->commandCalls('keys'));
+        $this->assertSame($hkeysBefore + 1, $this->commandCalls('hkeys'));
+        $this->assertSame([], $this->registry->systemNames('display/sub'));
+    }
+
+    /**
+     * How often the server ran a command (INFO commandstats).
+     */
+    private function commandCalls(string $command): int
+    {
+        $stats = $this->redis->info('commandstats');
+        $this->assertIsArray($stats);
+        $line = $stats['cmdstat_'.$command] ?? '';
+        $this->assertIsString($line);
+
+        return preg_match('/calls=(\d+)/', $line, $match) ? (int) $match[1] : 0;
+    }
 }

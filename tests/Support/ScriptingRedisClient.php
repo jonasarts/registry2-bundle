@@ -64,6 +64,11 @@ final class ScriptingRedisClient implements TestRedisClient
         return $this->store->hGetAll($key);
     }
 
+    public function hKeys(string $key): array
+    {
+        return $this->store->hKeys($key);
+    }
+
     public function keys(string $pattern): array
     {
         return $this->store->keys($pattern);

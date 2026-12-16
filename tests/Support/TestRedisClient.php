@@ -33,6 +33,11 @@ interface TestRedisClient
     public function hGetAll(string $key): array;
 
     /**
+     * @return list<string>|false
+     */
+    public function hKeys(string $key): array|false;
+
+    /**
      * @return list<string>
      */
     public function keys(string $pattern): array;

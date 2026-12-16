@@ -14,6 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 
 use Doctrine\DBAL\Exception as DBALException;
+use Doctrine\DBAL\ParameterType;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Types\BigIntType;
 use Doctrine\ORM\EntityManager;
@@ -46,7 +47,8 @@ use stdClass;
  *
  * Also covers the 8.4 write path on the real platforms: the native upserts
  * (`ON CONFLICT` / `ON DUPLICATE KEY UPDATE`), the shared lock on user 0's
- * value, the one-query resolution and that no other pending change is flushed.
+ * value, the one-query resolution and that no other pending change is flushed,
+ * and since 9.1 the name listing (one query on the unique index).
  *
  * SQLite is deliberately not the target here: its INTEGER is always 64 bit, so
  * it cannot reveal a too-narrow column mapping.
@@ -307,5 +309,120 @@ class DoctrineRegistryIntegrationTest extends TestCase
 
         $this->em->flush();
         $this->assertEquals(1, $connection->fetchOne(sprintf("SELECT COUNT(*) FROM %s WHERE systemkey = 'pending'", $system)));
+    }
+
+    /**
+     * registryNames(): only the user's own names of exactly this key, sorted;
+     * 64-bit user ids; user 0 without fallback; no system values.
+     */
+    public function testNamesListTheUsersOwnNamesOfTheKey(): void
+    {
+        $user = 2 ** 62 + 1;
+        $low = 1; // same low 32 bits as $user
+        $registry = new DoctrineRegistry($this->em);
+        $registry->registryWrite($user, 'display', 'node.2.field.10', 's', 'x');
+        $registry->registryWrite($user, 'display', 'node.10.field.2', 'i', 4);
+        $registry->registryWrite($user, 'display', 'empty', 's', '');
+        $registry->registryWrite(0, 'display', 'shared', 's', 'x');
+        $registry->registryWrite($low, 'display', 'low', 's', 'x');
+        $registry->registryWrite(\PHP_INT_MAX, 'display', 'max', 's', 'x');
+        $registry->registryWrite($user, 'displays', 'other.hive', 's', 'x');
+        $registry->systemWrite('display', 'system', 's', 'x');
+        $registry->systemWrite('display', 'mail.host', 's', 'x');
+        $registry->systemWrite('displays', 'other.system', 's', 'x');
+        $this->log->reset();
+
+        $this->assertSame(['empty', 'node.10.field.2', 'node.2.field.10'], $registry->registryNames($user, 'display'));
+        $this->assertCount(1, $this->log->sql);
+
+        $this->assertSame(['shared'], $registry->registryNames(0, 'display'));
+        $this->assertSame(['low'], $registry->registryNames($low, 'display'));
+        $this->assertSame(['max'], $registry->registryNames(\PHP_INT_MAX, 'display'));
+        $this->assertSame(['other.hive'], $registry->registryNames($user, 'displays'));
+        $this->assertSame([], $registry->registryNames($user + 1, 'display'));
+        $this->assertSame([], $registry->registryNames($user, 'none'));
+
+        // the system scope: its own names, one query, no user values
+        $this->log->reset();
+        $this->assertSame(['mail.host', 'system'], $registry->systemNames('display'));
+        $this->assertCount(1, $this->log->sql);
+        $this->assertSame(['other.system'], $registry->systemNames('displays'));
+        $this->assertSame([], $registry->systemNames('none'));
+
+        // a value equal to user 0's is cleaned up and no longer listed
+        $registry->registryWrite($user, 'display', 'shared', 's', 'own');
+        $this->assertSame(['empty', 'node.10.field.2', 'node.2.field.10', 'shared'], $registry->registryNames($user, 'display'));
+        $registry->registryWrite($user, 'display', 'shared', 's', 'x');
+        $this->assertSame(['empty', 'node.10.field.2', 'node.2.field.10'], $registry->registryNames($user, 'display'));
+    }
+
+    /**
+     * The key matches like it does for registryRead() / systemRead(): the database collation
+     * decides (MariaDB's default is case-insensitive, PostgreSQL's is not).
+     */
+    public function testNamesMatchTheKeyLikeRegistryExists(): void
+    {
+        $registry = new DoctrineRegistry($this->em);
+        $registry->registryWrite(7, 'Display', 'n', 's', 'x');
+
+        $registry->systemWrite('Display', 'm', 's', 'x');
+
+        foreach (['Display', 'display', 'DISPLAY'] as $key) {
+            $this->assertSame($registry->registryExists(7, $key, 'n', 's') ? ['n'] : [], $registry->registryNames(7, $key), $key);
+            $this->assertSame($registry->systemExists($key, 'm', 's') ? ['m'] : [], $registry->systemNames($key), $key);
+        }
+    }
+
+    /**
+     * The listing queries can use the unique indexes: (userid, registrykey,
+     * name) for registryNames(), (systemkey, name) for systemNames().
+     */
+    public function testNamesQueriesUseTheUniqueIndexes(): void
+    {
+        $registry = new DoctrineRegistry($this->em);
+        $registry->registryWrite(2 ** 40, 'display', 'n', 's', 'x');
+        $registry->systemWrite('display', 'n', 's', 'x');
+        $this->log->reset();
+        $registry->registryNames(2 ** 40, 'display');
+        $registry->systemNames('display');
+        $this->assertCount(2, $this->log->sql);
+
+        $this->assertIndexLookup($this->log->sql[0], [2 ** 40, 'display'], [ParameterType::INTEGER, ParameterType::STRING], 'uix_userid_key_name', 2);
+        $this->assertIndexLookup($this->log->sql[1], ['display'], [ParameterType::STRING], 'uix_key_name', 1);
+    }
+
+    /**
+     * EXPLAIN shows a lookup on $index with all conditions as index
+     * conditions (not a filter over a full index scan).
+     *
+     * @param list<int|string>    $params
+     * @param list<ParameterType> $types
+     */
+    private function assertIndexLookup(string $sql, array $params, array $types, string $index, int $conditions): void
+    {
+        $connection = $this->em->getConnection();
+        $explain = 'EXPLAIN '.$sql;
+
+        if ($connection->getDatabasePlatform() instanceof PostgreSQLPlatform) {
+            // a table this small is scanned anyway; forbid that to see the index
+            $connection->executeStatement('SET enable_seqscan = off');
+            try {
+                $plan = implode("\n", array_filter($connection->fetchFirstColumn($explain, $params, $types), is_string(...)));
+            } finally {
+                $connection->executeStatement('RESET enable_seqscan');
+            }
+
+            $this->assertMatchesRegularExpression('/Index (Only )?Scan using '.$index.' /', $plan, $sql);
+            $this->assertMatchesRegularExpression(2 === $conditions
+                ? '/Index Cond: \(\(userid = [^)]*\) AND \(\(?registrykey\)?(::text)? = /'
+                : '/Index Cond: \(\(?systemkey\)?(::text)? = /', $plan, $sql);
+            $this->assertStringNotContainsString('Filter:', $plan, $sql);
+
+            return;
+        }
+
+        $row = $connection->fetchAssociative($explain, $params, $types);
+        $this->assertIsArray($row);
+        $this->assertSame([$index, 'ref', implode(',', array_fill(0, $conditions, 'const'))], [$row['key'], $row['type'], $row['ref']], $sql);
     }
 }

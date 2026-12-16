@@ -37,7 +37,7 @@ use JsonException;
  *
  * Final since 9.0. Type-hint and mock RegistryEngineInterface.
  */
-final class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
+final class DoctrineRegistryEngine implements AtomicRegistryEngineInterface, ListingRegistryEngineInterface
 {
     use StringifyValue;
 
@@ -230,6 +230,45 @@ final class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
         $this->detachRegistryKey($user_id, $key, $name);
 
         return $outcome;
+    }
+
+    /**
+     * One query on the unique index (userid, registrykey, name), through DBAL:
+     * no hydration, nothing flushed.
+     *
+     * @return list<string>
+     */
+    public function registryNames(int $user_id, string $key): array
+    {
+        $table = $this->table(RegKey::class);
+        $c = $table['columns'];
+
+        $names = $this->em->getConnection()->fetchFirstColumn(
+            sprintf('SELECT %s FROM %s WHERE %s = ? AND %s = ?', $c['name'], $table['table'], $c['user_id'], $c['key']),
+            [$user_id, $key],
+            [ParameterType::INTEGER, ParameterType::STRING],
+        );
+
+        return array_values(array_filter($names, is_string(...)));
+    }
+
+    /**
+     * One query on the unique index (systemkey, name), through DBAL.
+     *
+     * @return list<string>
+     */
+    public function systemNames(string $key): array
+    {
+        $table = $this->table(SysKey::class);
+        $c = $table['columns'];
+
+        $names = $this->em->getConnection()->fetchFirstColumn(
+            sprintf('SELECT %s FROM %s WHERE %s = ?', $c['name'], $table['table'], $c['key']),
+            [$key],
+            [ParameterType::STRING],
+        );
+
+        return array_values(array_filter($names, is_string(...)));
     }
 
     /**

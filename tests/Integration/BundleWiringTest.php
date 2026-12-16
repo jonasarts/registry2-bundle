@@ -123,8 +123,8 @@ final class BundleWiringTest extends BundleKernelTestCase
     }
 
     /**
-     * ResolvingRegistryInterface is autowired to the same registry service as
-     * RegistryInterface, for both engines, and resolves through it.
+     * ResolvingRegistryInterface and ListingRegistryInterface are autowired to
+     * the same registry service as RegistryInterface, for both engines.
      */
     public function testResolvingRegistryInterfaceIsTheConfiguredRegistry(): void
     {
@@ -138,6 +138,7 @@ final class BundleWiringTest extends BundleKernelTestCase
             $consumer = self::getContainer()->get('test.registry_consumer');
             $this->assertInstanceOf(RegistryConsumer::class, $consumer);
             $this->assertSame($consumer->registry, $consumer->resolving, $engine);
+            $this->assertSame($consumer->registry, $consumer->listing, $engine);
 
             $registry = $consumer->resolving;
             $registry->registryWrite(0, 'ui', 'theme', RegistryKeyType::STRING, 'light');
@@ -152,6 +153,11 @@ final class BundleWiringTest extends BundleKernelTestCase
             $this->assertFalse($registry->registryWriteDefault(5, 'app', 'theme', RegistryKeyType::STRING, 'blue', 'blue'), $engine);
             $resolved = $registry->registryResolveDefault(5, 'app', 'theme', RegistryKeyType::STRING, 'blue');
             $this->assertSame(['blue', RegistryValueSource::CALLER_DEFAULT], [$resolved->value, $resolved->source], $engine);
+
+            // the listing: the user's own names only
+            $this->assertSame([], $consumer->listing->registryNames(\PHP_INT_MAX, 'ui'), $engine);
+            $this->assertSame(['theme'], $consumer->listing->registryNames(0, 'ui'), $engine);
+            $this->assertSame([], $consumer->listing->systemNames('ui'), $engine);
         }
     }
 

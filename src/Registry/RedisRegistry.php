@@ -20,7 +20,8 @@ use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
  *
  * Implementation of AbstractRegistry using redis for persistence.
  *
- * Final since 9.0. Type-hint and mock RedisRegistryInterface (or RegistryInterface).
+ * Final since 9.0. Type-hint and mock RedisRegistryInterface (or RegistryInterface), or
+ * ListingRegistryInterface to list names (9.1).
  */
 final class RedisRegistry extends AbstractRegistry implements RedisRegistryInterface
 {

@@ -15,8 +15,8 @@ namespace jonasarts\Bundle\RegistryBundle\Tests\Unit;
 
 use Closure;
 use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
+use jonasarts\Bundle\RegistryBundle\Registry\ListingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
-use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\PlainEngine;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\PlainEngineRegistry;
@@ -30,13 +30,13 @@ use jonasarts\Bundle\RegistryBundle\Tests\Support\ResolvingRegistryTestCase;
 final class ResolvingRegistryTest extends ResolvingRegistryTestCase
 {
     /**
-     * @return array<string, array{Closure(?string): ResolvingRegistryInterface}>
+     * @return array<string, array{Closure(?string): ListingRegistryInterface}>
      */
     public static function registryProvider(): array
     {
         return [
-            'redis' => [static fn (?string $defaults): ResolvingRegistryInterface => new RedisRegistry(new InMemoryRedisClient(), 'test', ':', $defaults)],
-            'plain engine (redis)' => [static fn (?string $defaults): ResolvingRegistryInterface => new PlainEngineRegistry(new PlainEngine(new RedisRegistryEngine(new InMemoryRedisClient(), 'test', ':')), $defaults)],
+            'redis' => [static fn (?string $defaults): ListingRegistryInterface => new RedisRegistry(new InMemoryRedisClient(), 'test', ':', $defaults)],
+            'plain engine (redis)' => [static fn (?string $defaults): ListingRegistryInterface => new PlainEngineRegistry(new PlainEngine(new RedisRegistryEngine(new InMemoryRedisClient(), 'test', ':')), $defaults)],
         ];
     }
 }

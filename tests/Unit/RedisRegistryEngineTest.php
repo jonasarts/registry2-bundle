@@ -20,6 +20,7 @@ use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\TestRedisClient;
+use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
@@ -342,6 +343,108 @@ class RedisRegistryEngineTest extends TestCase
         $engine = $this->createEngine($redis);
 
         $this->assertSame([], $engine->registryAll());
+    }
+
+    // --- Registry names ---
+
+    /**
+     * One HKEYS on the user's hash of the key: never KEYS (nor HGETALL);
+     * the type suffix is cut off, foreign fields are skipped.
+     */
+    public function testNamesReadTheFieldsOfOneHash(): void
+    {
+        $redis = $this->createMock(TestRedisClient::class);
+        $redis->expects($this->once())
+            ->method('hKeys')
+            ->with('reg:registry:9223372036854775807:display')
+            ->willReturn(['12.34:s', 'b:x:i', 'a:s', 'a:i', 'foreign', 'legacy:name:a']);
+        $redis->expects($this->never())->method('keys');
+        $redis->expects($this->never())->method('hGetAll');
+
+        // in field order, with duplicates: the registry facade sorts and dedupes
+        $this->assertSame(['12.34', 'b:x', 'a', 'a', 'legacy:name'], $this->createEngine($redis)->registryNames(\PHP_INT_MAX, 'display'));
+    }
+
+    public function testSystemNamesReadTheFieldsOfTheSystemHash(): void
+    {
+        $redis = $this->createMock(TestRedisClient::class);
+        $redis->expects($this->once())
+            ->method('hKeys')
+            ->with('reg:system:mail')
+            ->willReturn(['host:s', 'port:i', 'foreign']);
+        $redis->expects($this->never())->method('keys');
+        $redis->expects($this->never())->method('hGetAll');
+
+        $this->assertSame(['host', 'port'], $this->createEngine($redis)->systemNames('mail'));
+    }
+
+    public function testNamesOfAMissingHashAreEmpty(): void
+    {
+        $redis = $this->createMock(TestRedisClient::class);
+        $redis->expects($this->once())->method('hKeys')->with('reg:registry:0:none')->willReturn([]);
+
+        $this->assertSame([], $this->createEngine($redis)->registryNames(0, 'none'));
+    }
+
+    /**
+     * A client with only the hash commands the constructor requires (no
+     * hKeys()) still works: the field names come from HGETALL.
+     */
+    public function testNamesWithoutHKeysUseTheFieldsOfHGetAll(): void
+    {
+        $store = new InMemoryRedisClient();
+        $store->hSet('reg:registry:5:ui', 'theme:s', 'dark');
+        $store->hSet('reg:registry:5:ui', 'size:i', '3');
+        $store->hSet('reg:registry:0:ui', 'shared:s', 'x');
+        $store->hSet('reg:system:ui', 'system:s', 'x');
+
+        $client = new readonly class($store) {
+            public function __construct(private InMemoryRedisClient $store)
+            {
+            }
+
+            public function hExists(string $key, string $field): int
+            {
+                return $this->store->hExists($key, $field);
+            }
+
+            public function hDel(string $key, string ...$fields): int
+            {
+                return $this->store->hDel($key, ...$fields);
+            }
+
+            public function hGet(string $key, string $field): string|false
+            {
+                return $this->store->hGet($key, $field);
+            }
+
+            public function hSet(string $key, string $field, string $value): int
+            {
+                return $this->store->hSet($key, $field, $value);
+            }
+
+            /**
+             * @return array<string, string>
+             */
+            public function hGetAll(string $key): array
+            {
+                return $this->store->hGetAll($key);
+            }
+
+            /**
+             * @return list<string>
+             */
+            public function keys(string $pattern): array
+            {
+                throw new LogicException('KEYS must not be used');
+            }
+        };
+
+        $engine = new RedisRegistryEngine($client, self::PREFIX, self::DELIMITER);
+
+        $this->assertSame(['theme', 'size'], $engine->registryNames(5, 'ui'));
+        $this->assertSame([], $engine->registryNames(6, 'ui'));
+        $this->assertSame(['system'], $engine->systemNames('ui'));
     }
 
     // --- System: type->value used in field names ---

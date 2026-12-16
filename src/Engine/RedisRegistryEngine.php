@@ -24,6 +24,9 @@ use RedisException;
 /**
  * RedisRegistryEngine.
  *
+ * registryNames() and systemNames() read the fields of one hash (HKEYS),
+ * never KEYS or SCAN.
+ *
  * registryReadRaw() and registryWriteRaw() run as one Lua script (EVAL) each:
  * one round trip, and the write with its clean-up is atomic. That needs a
  * client that can send raw commands (phpredis: `rawCommand()`) and a
@@ -33,7 +36,7 @@ use RedisException;
  *
  * Final since 9.0. Type-hint and mock RegistryEngineInterface.
  */
-final readonly class RedisRegistryEngine implements AtomicRegistryEngineInterface
+final readonly class RedisRegistryEngine implements AtomicRegistryEngineInterface, ListingRegistryEngineInterface
 {
     use StringifyValue;
 
@@ -305,6 +308,54 @@ final readonly class RedisRegistryEngine implements AtomicRegistryEngineInterfac
         $this->redis->hSet($hashKey, $field, $raw);
 
         return RegistryWriteOutcome::STORED;
+    }
+
+    /**
+     * The fields of the user's hash of $key (HKEYS; with a client without
+     * hKeys(), the keys of HGETALL), without the type suffix. A field the
+     * engine cannot have written is skipped.
+     *
+     * @return list<string>
+     */
+    public function registryNames(int $user_id, string $key): array
+    {
+        return $this->fieldNames($this->getHashKey($key, $user_id));
+    }
+
+    /**
+     * The fields of the system hash of $key, like registryNames().
+     *
+     * @return list<string>
+     */
+    public function systemNames(string $key): array
+    {
+        return $this->fieldNames($this->getHashKey($key));
+    }
+
+    /**
+     * The names in the fields of one hash.
+     *
+     * @return list<string>
+     */
+    private function fieldNames(string $hashKey): array
+    {
+        if (method_exists($this->redis, 'hKeys')) {
+            $fields = $this->redis->hKeys($hashKey);
+        } else {
+            $all = $this->redis->hGetAll($hashKey);
+            $fields = is_array($all) ? array_keys($all) : [];
+        }
+
+        $names = [];
+        foreach (is_array($fields) ? $fields : [] as $field) {
+            // a field ends in "<delimiter><type>", so it is never an integer array key
+            $parsed = is_string($field) ? $this->parseField($field) : null;
+            if (null !== $parsed) {
+                $names[] = $parsed[0];
+            }
+        }
+
+        return $names;
     }
 
     /**

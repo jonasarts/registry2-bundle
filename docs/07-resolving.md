@@ -1,4 +1,4 @@
-# Resolving values: shared defaults, origin and stored form
+# Resolving values: shared defaults, origin, stored form and listing
 
 Since 8.4 the registry can tell **where** a value comes from and **how** it is
 stored, and it writes a user's value and its clean-up in one atomic step. This
@@ -6,7 +6,9 @@ is meant for per-user settings with a shared default: user 0 holds the default
 for everybody (e.g. the operator's or customer's default), a user stores a
 value only where it differs from it. Since 9.0 the shared default can also
 come from the caller, e.g. a settings catalog with defaults in code (see
-[A default from the caller](#a-default-from-the-caller)).
+[A default from the caller](#a-default-from-the-caller)). Since 9.1 it can
+also list the names a user (or the system scope) has stored under a key (see
+[List a user's own names](#list-a-users-own-names)).
 
 ## Inject the resolving registry
 
@@ -170,6 +172,79 @@ $settings = $this->registry->registryResolveManyDefault($userId, [
 ]);
 ```
 
+## List a user's own names
+
+An overview of a user's own settings needs to know which names the user has
+stored, e.g. for keys built like `display.<node_id>.<field_id>`. Since 9.1
+`ListingRegistryInterface` lists them. It extends `ResolvingRegistryInterface`
+and is aliased to the configured registry (Doctrine or Redis) like it, so one
+type-hint gives resolving, writing and listing:
+
+```php
+use jonasarts\Bundle\RegistryBundle\Registry\ListingRegistryInterface;
+
+public function __construct(private readonly ListingRegistryInterface $registry) {}
+
+$this->registry->registryWrite($userId, 'display', '12.34', 's', 'wide');
+$this->registry->registryWrite($userId, 'display', '12.4', 'i', 3);
+
+$this->registry->registryNames($userId, 'display'); // ['12.34', '12.4']
+```
+
+`registryNames(int $user_id, string $key): list<string>` returns the names of
+the values **stored for exactly this user** under exactly this key:
+
+- **No fallback.** User 0's values, the defaults file and the system scope do
+  not count. A user who follows the shared default everywhere has no names.
+  User 0 is an ordinary caller and gets its own names.
+- **Stored means present.** A value stored as `''` is listed. A value that the
+  clean-up of `registryWrite()` removed (it equalled the shared default) is not.
+- **Names only, each once.** The Redis engine keeps one hash field per name
+  and type, so a name can be stored with two types there; it is listed once.
+  The type of a name is the one your code reads it with.
+- **Sorted by byte order** (`strcmp`, like `sort($names, SORT_STRING)`), the
+  same with every engine: `'10'` before `'9'`, `'B'` before `'a'`.
+- **The key matches like it does for `registryRead()`**, exactly and not as a
+  prefix: `'display'` does not list the names of `'display.x'`. With the
+  Doctrine engine the database collation decides, so with MariaDB's default
+  collation `'Display'` and `'display'` are the same key, as they are for
+  `registryRead()`.
+- A key with no stored value gives `[]`.
+
+How the engines list:
+
+- **Doctrine**: one query, `SELECT name FROM registry WHERE userid = ? AND
+  registrykey = ?`, through DBAL (no hydration, nothing flushed). It is an
+  index lookup on the unique index `(userid, registrykey, name)`; `userid` is
+  bound as a 64-bit integer.
+- **Redis**: one `HKEYS` on the user's hash of the key, with the type suffix cut
+  off: never `KEYS` or `SCAN`, so it also works on `RedisCluster`. A client
+  without `hKeys()` reads the field names with `HGETALL`.
+
+### The system scope: `systemNames()`
+
+`systemNames(string $key): list<string>` lists the names of the **system**
+values stored under a key, by the same rules: no user values (not even user
+0's), no defaults file, sorted by byte order, each name once, `[]` for a key
+without system values. The key matches like it does for `systemRead()`.
+
+```php
+$this->registry->systemWrite('mail', 'host', 's', 'smtp.example.org');
+$this->registry->systemWrite('mail', 'port', 'i', 587);
+
+$this->registry->systemNames('mail'); // ['host', 'port']
+```
+
+Doctrine reads it with one query on the unique index `(systemkey, name)`
+(`SELECT name FROM system WHERE systemkey = ?`), Redis with one `HKEYS` on the
+system hash of the key.
+
+### Interfaces
+
+`DoctrineRegistryInterface` and `RedisRegistryInterface` do not extend
+`ListingRegistryInterface` in 9.x (that would break classes of your own that
+implement them). Type-hint and mock `ListingRegistryInterface` to list names.
+
 ## The codec
 
 `jonasarts\Bundle\RegistryBundle\Value\ValueCodec` is the one place that turns a
@@ -182,5 +257,14 @@ The built-in engines implement `Engine\AtomicRegistryEngineInterface`
 (`registryReadRaw()`, `registryWriteRaw()`). A custom engine that implements
 only `RegistryEngineInterface` keeps working: the registry then runs the same
 steps through the plain methods (two reads per entry, not atomic).
+
+Likewise they implement `Engine\ListingRegistryEngineInterface`
+(`registryNames()`, `systemNames()`; they may return the names in any order and
+with duplicates, the registry sorts them and removes duplicates). Without it,
+the registry takes the names from `registryAll()` (the entries that implement
+`Entity\RegistryKeyInterface` and match user and key exactly) resp.
+`systemAll()` (the `Entity\SystemKeyInterface` entries of the key). That gives
+the same result but loads every stored value, so implement the interface in an
+engine that holds many values.
 
 [Return to the index.](index.md)
