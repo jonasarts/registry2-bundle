@@ -31,10 +31,9 @@ use RedisException;
  * and user 0's hashes lie in different slots) or a client with only the hash
  * commands, the same steps run one by one: same result, but not atomic.
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint and mock RegistryEngineInterface instead.
+ * Final since 9.0. Type-hint and mock RegistryEngineInterface.
  */
-class RedisRegistryEngine implements AtomicRegistryEngineInterface
+final readonly class RedisRegistryEngine implements AtomicRegistryEngineInterface
 {
     use StringifyValue;
 
@@ -68,12 +67,12 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
     /**
      * @var object phpredis client (\Redis, \RedisCluster) or a client with the same hash methods
      */
-    private readonly object $redis;
+    private object $redis;
 
-    private readonly string $delimiter;
+    private string $delimiter;
 
     /** whether the client can send the Lua scripts (rawCommand(), not a cluster) */
-    private readonly bool $scripts;
+    private bool $scripts;
 
     private function getHashKey(string $key, ?int $user_id = null): string
     {
@@ -129,7 +128,7 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
      *
      * @throws InvalidArgumentException if the delimiter is empty or the client lacks a hash command
      */
-    public function __construct(object $redis, private readonly string $prefix, string $registry_delimiter)
+    public function __construct(object $redis, private string $prefix, string $registry_delimiter)
     {
         if ('' === $registry_delimiter) {
             throw new InvalidArgumentException('registry_delimiter must be non-empty');

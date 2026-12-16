@@ -16,8 +16,9 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 /**
  * DoctrineRegistryInterface.
  *
- * Interface to the registry service
+ * Interface to the registry service: the full public API of the registry
+ * class, so it can be type-hinted and mocked (the class is final).
  */
-interface DoctrineRegistryInterface extends RegistryInterface
+interface DoctrineRegistryInterface extends ResolvingRegistryInterface
 {
 }

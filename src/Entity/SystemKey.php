@@ -22,10 +22,9 @@ use Stringable;
  *
  * Stores a global/system value
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint SystemKeyInterface instead.
+ * Final since 9.0. Type-hint SystemKeyInterface.
  */
-class SystemKey implements SystemKeyInterface, Stringable
+final class SystemKey implements SystemKeyInterface, Stringable
 {
     private string $key;
 

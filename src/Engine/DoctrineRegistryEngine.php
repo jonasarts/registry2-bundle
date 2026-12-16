@@ -35,10 +35,9 @@ use JsonException;
  * registry or system entity of the written entry is detached afterwards, so a
  * later read in the same request does not see a stale copy.
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint and mock RegistryEngineInterface instead.
+ * Final since 9.0. Type-hint and mock RegistryEngineInterface.
  */
-class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
+final class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
 {
     use StringifyValue;
 

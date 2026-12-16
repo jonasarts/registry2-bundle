@@ -20,10 +20,9 @@ use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
  *
  * Implementation of AbstractRegistry using redis for persistence.
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint and mock RedisRegistryInterface (or RegistryInterface) instead.
+ * Final since 9.0. Type-hint and mock RedisRegistryInterface (or RegistryInterface).
  */
-class RedisRegistry extends AbstractRegistry implements RedisRegistryInterface
+final class RedisRegistry extends AbstractRegistry implements RedisRegistryInterface
 {
     public function __construct(object $redis, string $registry_prefix, string $registry_delimiter, ?string $default_values_filename = null)
     {

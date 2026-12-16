@@ -22,10 +22,9 @@ use Stringable;
  *
  * Stores a user value
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint RegistryKeyInterface instead.
+ * Final since 9.0. Type-hint RegistryKeyInterface.
  */
-class RegistryKey implements RegistryKeyInterface, Stringable
+final class RegistryKey implements RegistryKeyInterface, Stringable
 {
     private int $user_id;
 
