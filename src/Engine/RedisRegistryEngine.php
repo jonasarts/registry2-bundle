@@ -24,7 +24,8 @@ use RedisException;
 /**
  * RedisRegistryEngine.
  *
- * registryNames() reads the fields of one hash (HKEYS), never KEYS or SCAN.
+ * registryNames() and systemNames() read the fields of one hash (HKEYS),
+ * never KEYS or SCAN.
  *
  * registryReadRaw() and registryWriteRaw() run as one Lua script (EVAL) each:
  * one round trip, and the write with its clean-up is atomic. That needs a
@@ -318,8 +319,26 @@ final readonly class RedisRegistryEngine implements AtomicRegistryEngineInterfac
      */
     public function registryNames(int $user_id, string $key): array
     {
-        $hashKey = $this->getHashKey($key, $user_id);
+        return $this->fieldNames($this->getHashKey($key, $user_id));
+    }
 
+    /**
+     * The fields of the system hash of $key, like registryNames().
+     *
+     * @return list<string>
+     */
+    public function systemNames(string $key): array
+    {
+        return $this->fieldNames($this->getHashKey($key));
+    }
+
+    /**
+     * The names in the fields of one hash.
+     *
+     * @return list<string>
+     */
+    private function fieldNames(string $hashKey): array
+    {
         if (method_exists($this->redis, 'hKeys')) {
             $fields = $this->redis->hKeys($hashKey);
         } else {

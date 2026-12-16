@@ -16,8 +16,9 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
 
 /**
- * The resolving registry that can also list what a user has stored, e.g. for
- * an overview of a user's own settings.
+ * The resolving registry that can also list what is stored under a key: the
+ * names of a user (e.g. for an overview of a user's own settings) and the
+ * names of the system scope.
  *
  * Both built-in registries implement it; the bundle aliases this interface to
  * the configured one, so it can be type-hinted like ResolvingRegistryInterface.
@@ -37,4 +38,15 @@ interface ListingRegistryInterface extends ResolvingRegistryInterface
      * @throws RegistryException
      */
     public function registryNames(int $user_id, string $key): array;
+
+    /**
+     * The names of the system values stored under $key (system scope only, no
+     * user values, no defaults file). A name stored with more than one type is
+     * listed once. The key matches like it does for systemRead().
+     *
+     * @return list<string> sorted by byte order (strcmp); [] if there is none
+     *
+     * @throws RegistryException
+     */
+    public function systemNames(string $key): array;
 }

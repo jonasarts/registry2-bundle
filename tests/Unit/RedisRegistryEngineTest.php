@@ -365,6 +365,19 @@ class RedisRegistryEngineTest extends TestCase
         $this->assertSame(['12.34', 'b:x', 'a', 'a', 'legacy:name'], $this->createEngine($redis)->registryNames(\PHP_INT_MAX, 'display'));
     }
 
+    public function testSystemNamesReadTheFieldsOfTheSystemHash(): void
+    {
+        $redis = $this->createMock(TestRedisClient::class);
+        $redis->expects($this->once())
+            ->method('hKeys')
+            ->with('reg:system:mail')
+            ->willReturn(['host:s', 'port:i', 'foreign']);
+        $redis->expects($this->never())->method('keys');
+        $redis->expects($this->never())->method('hGetAll');
+
+        $this->assertSame(['host', 'port'], $this->createEngine($redis)->systemNames('mail'));
+    }
+
     public function testNamesOfAMissingHashAreEmpty(): void
     {
         $redis = $this->createMock(TestRedisClient::class);
@@ -383,6 +396,7 @@ class RedisRegistryEngineTest extends TestCase
         $store->hSet('reg:registry:5:ui', 'theme:s', 'dark');
         $store->hSet('reg:registry:5:ui', 'size:i', '3');
         $store->hSet('reg:registry:0:ui', 'shared:s', 'x');
+        $store->hSet('reg:system:ui', 'system:s', 'x');
 
         $client = new readonly class($store) {
             public function __construct(private InMemoryRedisClient $store)
@@ -430,6 +444,7 @@ class RedisRegistryEngineTest extends TestCase
 
         $this->assertSame(['theme', 'size'], $engine->registryNames(5, 'ui'));
         $this->assertSame([], $engine->registryNames(6, 'ui'));
+        $this->assertSame(['system'], $engine->systemNames('ui'));
     }
 
     // --- System: type->value used in field names ---

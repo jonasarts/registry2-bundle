@@ -19,6 +19,7 @@ use jonasarts\Bundle\RegistryBundle\Engine\ListingRegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
+use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
@@ -319,10 +320,7 @@ abstract class AbstractRegistry implements ListingRegistryInterface
             }
         }
 
-        $names = array_unique($names, \SORT_STRING);
-        sort($names, \SORT_STRING);
-
-        return $names;
+        return self::sortedNames($names);
     }
 
     public function systemExists(string $key, string $name, string|RegistryKeyType $type): bool
@@ -423,6 +421,46 @@ abstract class AbstractRegistry implements ListingRegistryInterface
     public function systemAll(): array
     {
         return $this->engine->systemAll();
+    }
+
+    /**
+     * With an engine without {@see ListingRegistryEngineInterface}, the names
+     * are taken from systemAll() (every stored system value is loaded): its
+     * entries that implement SystemKeyInterface count.
+     *
+     * @return list<string>
+     *
+     * @throws RegistryException
+     */
+    public function systemNames(string $key): array
+    {
+        if ($this->engine instanceof ListingRegistryEngineInterface) {
+            $names = $this->engine->systemNames($key);
+        } else {
+            $names = [];
+            foreach ($this->engine->systemAll() as $entry) {
+                if ($entry instanceof SystemKeyInterface && !$entry instanceof RegistryKeyInterface && $entry->getKey() === $key) {
+                    $names[] = $entry->getName();
+                }
+            }
+        }
+
+        return self::sortedNames($names);
+    }
+
+    /**
+     * Each name once, sorted by byte order (strcmp).
+     *
+     * @param list<string> $names
+     *
+     * @return list<string>
+     */
+    private static function sortedNames(array $names): array
+    {
+        $names = array_unique($names, \SORT_STRING);
+        sort($names, \SORT_STRING);
+
+        return $names;
     }
 
     /**

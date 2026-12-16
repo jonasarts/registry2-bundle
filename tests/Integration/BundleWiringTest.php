@@ -157,6 +157,7 @@ final class BundleWiringTest extends BundleKernelTestCase
             // the listing: the user's own names only
             $this->assertSame([], $consumer->listing->registryNames(\PHP_INT_MAX, 'ui'), $engine);
             $this->assertSame(['theme'], $consumer->listing->registryNames(0, 'ui'), $engine);
+            $this->assertSame([], $consumer->listing->systemNames('ui'), $engine);
         }
     }
 

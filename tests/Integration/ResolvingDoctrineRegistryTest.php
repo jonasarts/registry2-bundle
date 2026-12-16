@@ -68,5 +68,11 @@ final class ResolvingDoctrineRegistryTest extends ResolvingRegistryTestCase
         $this->assertSame(['a', 'b'], $registry->registryNames(self::USER, 'display'));
         $this->assertCount(1, $log->sql);
         $this->assertSame('SELECT name FROM registry WHERE userid = ? AND registrykey = ?', $log->sql[0]);
+
+        $registry->systemWrite('display', 'b', 's', 'x');
+        $log->reset();
+        $this->assertSame(['b'], $registry->systemNames('display'));
+        $this->assertCount(1, $log->sql);
+        $this->assertSame('SELECT name FROM "system" WHERE systemkey = ?', $log->sql[0]);
     }
 }

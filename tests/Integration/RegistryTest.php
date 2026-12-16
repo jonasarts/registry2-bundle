@@ -304,8 +304,9 @@ class RegistryTest extends TestCase
     }
 
     /**
-     * registryNames() against the real server: one HKEYS on the user's hash,
-     * no KEYS; only the user's own names of exactly this key.
+     * registryNames() / systemNames() against the real server: one HKEYS on
+     * the user's resp. the system hash, no KEYS; only the names of exactly
+     * this scope and key.
      */
     public function testNamesReadOneHashWithoutKeys(): void
     {
@@ -332,6 +333,15 @@ class RegistryTest extends TestCase
         $this->assertSame(['sub.hive'], $this->registry->registryNames($user, 'display/sub'));
         $this->assertSame([], $this->registry->registryNames(\PHP_INT_MAX, 'display'));
         $this->assertSame([], $this->registry->registryNames($user, 'none'));
+
+        // the system scope: one HKEYS on its hash, no user values
+        $this->registry->systemWrite('display', 'mail.host', RegistryKeyType::STRING, 'x');
+        $keysBefore = $this->commandCalls('keys');
+        $hkeysBefore = $this->commandCalls('hkeys');
+        $this->assertSame(['mail.host', 'system'], $this->registry->systemNames('display'));
+        $this->assertSame($keysBefore, $this->commandCalls('keys'));
+        $this->assertSame($hkeysBefore + 1, $this->commandCalls('hkeys'));
+        $this->assertSame([], $this->registry->systemNames('display/sub'));
     }
 
     /**

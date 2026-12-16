@@ -253,6 +253,25 @@ final class DoctrineRegistryEngine implements AtomicRegistryEngineInterface, Lis
     }
 
     /**
+     * One query on the unique index (systemkey, name), through DBAL.
+     *
+     * @return list<string>
+     */
+    public function systemNames(string $key): array
+    {
+        $table = $this->table(SysKey::class);
+        $c = $table['columns'];
+
+        $names = $this->em->getConnection()->fetchFirstColumn(
+            sprintf('SELECT %s FROM %s WHERE %s = ?', $c['name'], $table['table'], $c['key']),
+            [$key],
+            [ParameterType::STRING],
+        );
+
+        return array_values(array_filter($names, is_string(...)));
+    }
+
+    /**
      * @return array<int, RegKey>
      */
     public function registryAll(): array

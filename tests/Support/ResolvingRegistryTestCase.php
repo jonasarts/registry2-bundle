@@ -26,7 +26,7 @@ use stdClass;
 
 /**
  * The registry facade's resolution, its write clean-up and the name listing
- * (registryNames()). Each subclass sweeps
+ * (registryNames(), systemNames()). Each subclass sweeps
  * them over its registries (a built-in one and the same engine behind only
  * RegistryEngineInterface, the step-by-step path): all must behave the same.
  */
@@ -419,5 +419,34 @@ abstract class ResolvingRegistryTestCase extends TestCase
 
         $registry->registryDelete(self::USER, 'sort', 'b', 's');
         $this->assertSame(['10', '9', 'B', '_', 'a', 'a.b', 'ä'], $registry->registryNames(self::USER, 'sort'));
+    }
+
+    /**
+     * Only the system names of exactly this key: no user values (not even
+     * user 0's), no defaults file; byte order, each name once.
+     *
+     * @param Closure(?string): ListingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testSystemNamesListOnlyTheSystemNamesOfTheKey(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS); // the defaults file has system app:version
+        foreach (['b', 'B', '10', '9', 'mail.host', 'empty'] as $name) {
+            $registry->systemWrite('app', $name, 's', 'empty' === $name ? '' : 'x');
+        }
+
+        $registry->systemWrite('app', 'b', 'i', 2);              // second type of 'b'
+        $registry->systemWrite('apps', 'other.hive', 's', 'x');  // another key
+        $registry->systemWrite('ap', 'prefix.hive', 's', 'x');   // a prefix of the key
+        $registry->registryWrite(0, 'app', 'user.zero', 's', 'x');
+        $registry->registryWrite(self::USER, 'app', 'user', 's', 'x');
+
+        $this->assertSame(['10', '9', 'B', 'b', 'empty', 'mail.host'], $registry->systemNames('app'));
+        $this->assertSame(['other.hive'], $registry->systemNames('apps'));
+        $this->assertSame([], $registry->systemNames('none'));
+        $this->assertSame(['user'], $registry->registryNames(self::USER, 'app'));
+
+        $registry->systemDelete('app', 'mail.host', 's');
+        $this->assertSame(['10', '9', 'B', 'b', 'empty'], $registry->systemNames('app'));
     }
 }
