@@ -229,6 +229,45 @@ class DoctrineRegistryIntegrationTest extends TestCase
         $this->assertSame([[null, null]], $this->engine->registryReadRaw(\PHP_INT_MAX, [['k', 'n', RegistryKeyType::STRING]]));
     }
 
+    /**
+     * The caller's default: compared atomically (one transaction, user 0's row
+     * locked), resolved in one query, for 64-bit user ids.
+     */
+    #[DataProvider('userProvider')]
+    public function testWriteDefaultCleansUpAgainstTheCallersDefault(int $userId): void
+    {
+        $registry = new DoctrineRegistry($this->em);
+        $lock = $this->em->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform ? 'FOR SHARE' : 'LOCK IN SHARE MODE';
+
+        $this->log->reset();
+        $this->assertFalse($registry->registryWriteDefault($userId, 'grid', 'cols', 'a', new stdClass(), new stdClass()));
+        $this->assertCount(2, $this->log->sql);
+        $this->assertStringEndsWith($lock, $this->log->sql[0]);
+
+        $this->assertTrue($registry->registryWriteDefault($userId, 'grid', 'cols', 'a', [], new stdClass()));
+        $this->assertSame([['[]', null]], $this->engine->registryReadRaw($userId, [['grid', 'cols', RegistryKeyType::ARRAY]]));
+        $this->assertTrue($registry->registryWriteDefault($userId, 'grid', 'cols', 'a', new stdClass(), new stdClass()));
+        $this->assertSame([[null, null]], $this->engine->registryReadRaw($userId, [['grid', 'cols', RegistryKeyType::ARRAY]]));
+        $this->assertFalse($this->em->getConnection()->isTransactionActive());
+
+        // user 0's value comes before the caller's default
+        $registry->registryWrite(0, 'ui', 'flag', 'b', true);
+        $this->assertTrue($registry->registryWriteDefault($userId, 'ui', 'flag', 'b', false, false));
+        $this->assertTrue($registry->registryWriteDefault($userId, 'ui', 'flag', 'b', '1', false));
+        $this->assertFalse($registry->registryExists($userId, 'ui', 'flag', 'b'));
+
+        $this->log->reset();
+        $resolved = $registry->registryResolveManyDefault($userId, [
+            'cols' => ['grid', 'cols', 'a', ['filters' => new stdClass()]],
+            'flag' => ['ui', 'flag', 'b', false],
+            'none' => ['ui', 'none', 's'],
+        ], json_objects: true);
+        $this->assertCount(1, $this->log->sql);
+        $this->assertSame([RegistryValueSource::CALLER_DEFAULT, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
+        $this->assertSame([true, RegistryValueSource::USER_ZERO], [$resolved['flag']->value, $resolved['flag']->source]);
+        $this->assertSame(RegistryValueSource::NONE, $resolved['none']->source);
+    }
+
     public function testResolveManyIsOneQuery(): void
     {
         $user = 2 ** 62 + 1;

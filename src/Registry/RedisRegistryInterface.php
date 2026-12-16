@@ -16,8 +16,9 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 /**
  * RedisRegistryInterface.
  *
- * Interface to the registry service
+ * Interface to the registry service: the full public API of the registry
+ * class, so it can be type-hinted and mocked (the class is final).
  */
-interface RedisRegistryInterface extends RegistryInterface
+interface RedisRegistryInterface extends ResolvingRegistryInterface
 {
 }

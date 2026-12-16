@@ -270,4 +270,36 @@ class RegistryTest extends TestCase
         $this->assertSame([RegistryValueSource::USER_ZERO, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
         $this->assertSame([null, RegistryValueSource::NONE, null, null], [$resolved['none']->value, $resolved['none']->source, $resolved['none']->userRaw, $resolved['none']->userZeroRaw]);
     }
+
+    /**
+     * The Lua write script with the caller's default as fallback, and the
+     * resolution with it, against the real server (64-bit user ids).
+     */
+    public function testScriptedWriteCleansUpAgainstTheCallersDefault(): void
+    {
+        $registry = $this->registry;
+        $user = 2 ** 62 + 1;
+        $hash = self::PREFIX.'/registry/'.$user.'/grid';
+
+        $this->assertFalse($registry->registryWriteDefault($user, 'grid', 'cols', 'a', new stdClass(), new stdClass()));
+        $this->assertTrue($registry->registryWriteDefault($user, 'grid', 'cols', 'a', [], new stdClass()));
+        $this->assertSame('[]', $this->redis->hGet($hash, 'cols/a'));
+        $this->assertTrue($registry->registryWriteDefault($user, 'grid', 'cols', 'a', new stdClass(), new stdClass()));
+        $this->assertFalse($this->redis->hExists($hash, 'cols/a'));
+
+        // user 0's value comes before the caller's default
+        $registry->registryWrite(0, 'ui', 'flag', 'b', true);
+        $this->assertTrue($registry->registryWriteDefault(\PHP_INT_MAX, 'ui', 'flag', 'b', false, false));
+        $this->assertTrue($registry->registryWriteDefault(\PHP_INT_MAX, 'ui', 'flag', 'b', '1', false));
+        $this->assertFalse($registry->registryExists(\PHP_INT_MAX, 'ui', 'flag', 'b'));
+
+        $resolved = $registry->registryResolveManyDefault($user, [
+            'cols' => ['grid', 'cols', 'a', ['filters' => new stdClass()]],
+            'flag' => ['ui', 'flag', 'b', false],
+            'none' => ['ui', 'none', 's'],
+        ], json_objects: true);
+        $this->assertSame([RegistryValueSource::CALLER_DEFAULT, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
+        $this->assertSame([true, RegistryValueSource::USER_ZERO], [$resolved['flag']->value, $resolved['flag']->source]);
+        $this->assertSame(RegistryValueSource::NONE, $resolved['none']->source);
+    }
 }

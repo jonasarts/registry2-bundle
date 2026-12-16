@@ -30,10 +30,9 @@ use Symfony\Component\Validator\Context\ExecutionContextInterface;
 /**
  * Symfony Form.
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Use a form type extension instead.
+ * Final since 9.0. Use a form type extension.
  */
-class SystemType extends AbstractType
+final class SystemType extends AbstractType
 {
     use TypedValueValidation;
 

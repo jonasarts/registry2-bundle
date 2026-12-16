@@ -77,8 +77,9 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
 - `RedisRegistryEngineScriptTest` — how the Redis engine calls its Lua scripts
   (recorded `rawCommand()`, reply mapping, unexpected replies) and the
   step-by-step path of `RedisCluster` and clients without `rawCommand()`.
-- `ResolvingRegistryTest` — `registryResolve()` / `registryResolveMany()` and
-  the write clean-up by stored form on the Redis registry (in-memory client)
+- `ResolvingRegistryTest` — `registryResolve()` / `registryResolveMany()`, their
+  `*Default()` variants with the caller's default, and the write clean-up by
+  stored form on the Redis registry (in-memory client)
   and on an engine with only `RegistryEngineInterface` (the step-by-step path);
   the scenarios live in `tests/Support/ResolvingRegistryTestCase.php`, the
   Doctrine sweep is in the integration suite.
@@ -175,7 +176,8 @@ to the integration suite:
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings
-and delete, and the Lua scripts of the atomic write and the resolution. It is
+and delete, and the Lua scripts of the atomic write and the resolution (also
+with the caller's default). It is
 opt-in: it runs only when `REDIS_HOST` is set (port `REDIS_PORT`, default
 `6379`), so a local run never writes to a redis it was
 not pointed at. It skips when `REDIS_HOST` is unset, the phpredis extension is

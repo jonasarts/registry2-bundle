@@ -194,27 +194,25 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
         }
 
         $internal_type = $this->optimizeType($type);
-        $raw = ValueCodec::encode($internal_type, $value);
         $fallback_raw = 0 !== $user_id ? $this->defaultsFileRaw($key, $name, $internal_type) : null;
 
-        if ($this->engine instanceof AtomicRegistryEngineInterface) {
-            return RegistryWriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
+        return $this->writeWithFallback($user_id, $key, $name, $internal_type, $value, $fallback_raw);
+    }
+
+    /**
+     * @throws RegistryException with RuntimeException if the name contains the delimiter
+     * @throws JsonException     if the value or the default cannot be encoded as JSON
+     */
+    public function registryWriteDefault(int $user_id, string $key, string $name, string|RegistryKeyType $type, mixed $value, mixed $default): bool
+    {
+        if (str_contains($name, $this->delimiter)) {
+            throw new RuntimeException('delimiter is not allowed in name');
         }
 
-        // engines without atomic support: the same steps one by one
-        if (0 !== $user_id) {
-            $shared = $this->engine->registryRead(0, $key, $name, $internal_type);
-            $reference = is_string($shared) ? $shared : $fallback_raw;
-            if ($reference === $raw) {
-                return $this->registryDelete($user_id, $key, $name, $internal_type);
-            }
-        }
+        $internal_type = $this->optimizeType($type);
+        $fallback_raw = 0 !== $user_id ? ValueCodec::encode($internal_type, $default) : null;
 
-        if ((RegistryKeyType::DATE === $internal_type || RegistryKeyType::TIME === $internal_type) && $value instanceof DateTimeInterface) {
-            $value = $value->format('c');
-        }
-
-        return $this->engine->registryWrite($user_id, $key, $name, $internal_type, $value);
+        return $this->writeWithFallback($user_id, $key, $name, $internal_type, $value, $fallback_raw);
     }
 
     /**
@@ -241,33 +239,43 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
             $typed[$index] = [$key, $name, $this->optimizeType($type)];
         }
 
-        if ($this->engine instanceof AtomicRegistryEngineInterface) {
-            $raws = $this->engine->registryReadRaw($user_id, $typed);
-        } else {
-            $raws = [];
-            foreach ($typed as $index => [$key, $name, $type]) {
-                $own = $this->engine->registryRead($user_id, $key, $name, $type);
-                $shared = 0 === $user_id ? $own : $this->engine->registryRead(0, $key, $name, $type);
-                $raws[$index] = [is_string($own) ? $own : null, is_string($shared) ? $shared : null];
+        return $this->resolveTyped($user_id, $typed, [], $json_objects);
+    }
+
+    /**
+     * @throws RegistryException
+     * @throws JsonException     if the default cannot be encoded as JSON
+     */
+    public function registryResolveDefault(int $user_id, string $key, string $name, string|RegistryKeyType $type, mixed $default, bool $json_objects = false): RegistryResolvedValue
+    {
+        return $this->registryResolveManyDefault($user_id, [[$key, $name, $type, $default]], $json_objects)[0];
+    }
+
+    /**
+     * @template K of array-key
+     *
+     * @param array<K, array{0: string, 1: string, 2: string|RegistryKeyType, 3?: mixed}> $entries
+     *
+     * @return array<K, RegistryResolvedValue>
+     *
+     * @throws RegistryException
+     * @throws JsonException     if a default cannot be encoded as JSON
+     */
+    public function registryResolveManyDefault(int $user_id, array $entries, bool $json_objects = false): array
+    {
+        $typed = [];
+        $defaults = [];
+        foreach ($entries as $index => $entry) {
+            $type = $this->optimizeType($entry[2]);
+            $typed[$index] = [$entry[0], $entry[1], $type];
+
+            // present, null included: the caller's default; absent: the defaults file
+            if (array_key_exists(3, $entry)) {
+                $defaults[$index] = ValueCodec::encode($type, $entry[3]);
             }
         }
 
-        $resolved = [];
-        foreach ($typed as $index => [$key, $name, $type]) {
-            [$own, $shared] = $raws[$index] ?? [null, null];
-
-            if (null !== $own) {
-                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $own, $json_objects), RegistryValueSource::USER, $own, $own, $shared);
-            } elseif (null !== $shared) {
-                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $shared, $json_objects), RegistryValueSource::USER_ZERO, $shared, null, $shared);
-            } elseif ($this->use_yaml && isset($this->yaml['registry']) && array_key_exists($key.$this->delimiter.$name, $this->yaml['registry'])) {
-                $resolved[$index] = new RegistryResolvedValue($this->readDefaultKeyValue('registry', $key, $name, $type, $json_objects), RegistryValueSource::DEFAULTS_FILE, null, null, null);
-            } else {
-                $resolved[$index] = new RegistryResolvedValue(null, RegistryValueSource::NONE, null, null, null);
-            }
-        }
-
-        return $resolved;
+        return $this->resolveTyped($user_id, $typed, $defaults, $json_objects);
     }
 
     /**
@@ -385,6 +393,85 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
     public function systemAll(): array
     {
         return $this->engine->systemAll();
+    }
+
+    /**
+     * Store the encoded value, or - for a user other than 0, if it equals user
+     * 0's value, else $fallback_raw - delete the user's own value instead.
+     *
+     * @param string|null $fallback_raw stored form of the default that applies when user 0 has no value
+     *
+     * @throws RegistryException
+     * @throws JsonException     if the value cannot be encoded as JSON
+     */
+    private function writeWithFallback(int $user_id, string $key, string $name, RegistryKeyType $type, mixed $value, ?string $fallback_raw): bool
+    {
+        $raw = ValueCodec::encode($type, $value);
+
+        if ($this->engine instanceof AtomicRegistryEngineInterface) {
+            return RegistryWriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $type, $raw, $fallback_raw);
+        }
+
+        // engines without atomic support: the same steps one by one
+        if (0 !== $user_id) {
+            $shared = $this->engine->registryRead(0, $key, $name, $type);
+            $reference = is_string($shared) ? $shared : $fallback_raw;
+            if ($reference === $raw) {
+                return $this->registryDelete($user_id, $key, $name, $type);
+            }
+        }
+
+        if ((RegistryKeyType::DATE === $type || RegistryKeyType::TIME === $type) && $value instanceof DateTimeInterface) {
+            $value = $value->format('c');
+        }
+
+        return $this->engine->registryWrite($user_id, $key, $name, $type, $value);
+    }
+
+    /**
+     * The user's value, else user 0's, else the caller's default (stored form,
+     * if $defaults has the entry), else the defaults file, else none.
+     *
+     * @template K of array-key
+     *
+     * @param array<K, array{string, string, RegistryKeyType}> $typed
+     * @param array<K, string>                                 $defaults stored form of the caller's default per entry
+     *
+     * @return array<K, RegistryResolvedValue>
+     *
+     * @throws RegistryException
+     */
+    private function resolveTyped(int $user_id, array $typed, array $defaults, bool $json_objects): array
+    {
+        if ($this->engine instanceof AtomicRegistryEngineInterface) {
+            $raws = $this->engine->registryReadRaw($user_id, $typed);
+        } else {
+            $raws = [];
+            foreach ($typed as $index => [$key, $name, $type]) {
+                $own = $this->engine->registryRead($user_id, $key, $name, $type);
+                $shared = 0 === $user_id ? $own : $this->engine->registryRead(0, $key, $name, $type);
+                $raws[$index] = [is_string($own) ? $own : null, is_string($shared) ? $shared : null];
+            }
+        }
+
+        $resolved = [];
+        foreach ($typed as $index => [$key, $name, $type]) {
+            [$own, $shared] = $raws[$index] ?? [null, null];
+
+            if (null !== $own) {
+                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $own, $json_objects), RegistryValueSource::USER, $own, $own, $shared);
+            } elseif (null !== $shared) {
+                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $shared, $json_objects), RegistryValueSource::USER_ZERO, $shared, null, $shared);
+            } elseif (array_key_exists($index, $defaults)) {
+                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $defaults[$index], $json_objects), RegistryValueSource::CALLER_DEFAULT, $defaults[$index], null, null);
+            } elseif ($this->use_yaml && isset($this->yaml['registry']) && array_key_exists($key.$this->delimiter.$name, $this->yaml['registry'])) {
+                $resolved[$index] = new RegistryResolvedValue($this->readDefaultKeyValue('registry', $key, $name, $type, $json_objects), RegistryValueSource::DEFAULTS_FILE, null, null, null);
+            } else {
+                $resolved[$index] = new RegistryResolvedValue(null, RegistryValueSource::NONE, null, null, null);
+            }
+        }
+
+        return $resolved;
     }
 
     /**

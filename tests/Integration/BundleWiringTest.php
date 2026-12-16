@@ -147,6 +147,11 @@ final class BundleWiringTest extends BundleKernelTestCase
             $this->assertSame(['light', RegistryValueSource::USER_ZERO], [$resolved->value, $resolved->source], $engine);
             // tests/fixtures/registry_defaults.yaml
             $this->assertSame(RegistryValueSource::DEFAULTS_FILE, $registry->registryResolve(5, 'app', 'theme', RegistryKeyType::STRING)->source, $engine);
+
+            // the caller's default replaces the defaults file
+            $this->assertFalse($registry->registryWriteDefault(5, 'app', 'theme', RegistryKeyType::STRING, 'blue', 'blue'), $engine);
+            $resolved = $registry->registryResolveDefault(5, 'app', 'theme', RegistryKeyType::STRING, 'blue');
+            $this->assertSame(['blue', RegistryValueSource::CALLER_DEFAULT], [$resolved->value, $resolved->source], $engine);
         }
     }
 

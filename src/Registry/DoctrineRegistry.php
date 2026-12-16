@@ -21,10 +21,9 @@ use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
  *
  * Implementation of AbstractRegistry using doctrine for persistence.
  *
- * @final since 8.2.0; extending this class is deprecated, it will be final in 9.0.
- *        Type-hint and mock DoctrineRegistryInterface (or RegistryInterface) instead.
+ * Final since 9.0. Type-hint and mock DoctrineRegistryInterface (or RegistryInterface).
  */
-class DoctrineRegistry extends AbstractRegistry implements DoctrineRegistryInterface
+final class DoctrineRegistry extends AbstractRegistry implements DoctrineRegistryInterface
 {
     public function __construct(EntityManagerInterface $em, ?string $default_values_filename = null, string $delimiter = ':')
     {
