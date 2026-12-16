@@ -13,14 +13,10 @@ declare(strict_types=1);
 
 namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 
-use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Exception as DBALException;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
-use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\DBAL\Types\BigIntType;
 use Doctrine\ORM\EntityManager;
-use Doctrine\ORM\Id\SequenceGenerator;
-use Doctrine\ORM\Mapping\ClassMetadata;
 use Doctrine\ORM\Tools\SchemaTool;
 use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
 use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
@@ -42,6 +38,9 @@ use stdClass;
  * e.g. `pdo-mysql://root:root@127.0.0.1:3306/registry_test` or
  * `pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test`.
  *
+ * PostgreSQL-only cases live in DoctrinePostgreSqlIntegrationTest, so this
+ * class runs without a skip on every platform (CI: --fail-on-skipped).
+ *
  * WARNING: the `registry` and `system` tables of that database are dropped and
  * recreated. Point it at a throwaway database only.
  *
@@ -51,8 +50,6 @@ use stdClass;
  *
  * SQLite is deliberately not the target here: its INTEGER is always 64 bit, so
  * it cannot reveal a too-narrow column mapping.
- *
- * @phpstan-import-type Params from DriverManager
  */
 class DoctrineRegistryIntegrationTest extends TestCase
 {
@@ -62,19 +59,13 @@ class DoctrineRegistryIntegrationTest extends TestCase
 
     private QueryLog $log;
 
-    /** @var Params */
-    private array $params;
-
     protected function setUp(): void
     {
-        $url = getenv('REGISTRY_DATABASE_URL');
-        if (false === $url || '' === $url) {
+        $params = TestEntityManagerFactory::databaseParams();
+        if (null === $params) {
             $this->markTestSkipped('REGISTRY_DATABASE_URL not set');
         }
 
-        $params = (new DsnParser(['pdo-mysql' => 'pdo_mysql', 'pdo-pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql']))->parse($url);
-
-        $this->params = $params;
         $this->log = new QueryLog();
         $this->em = TestEntityManagerFactory::create($params, $this->log);
         try {
@@ -277,41 +268,5 @@ class DoctrineRegistryIntegrationTest extends TestCase
 
         $this->em->flush();
         $this->assertEquals(1, $connection->fetchOne(sprintf("SELECT COUNT(*) FROM %s WHERE systemkey = 'pending'", $system)));
-    }
-
-    /**
-     * Schemas from older ORM versions use a sequence for the id (PostgreSQL):
-     * the upsert draws the id from it.
-     */
-    public function testSequenceIdGeneratorIsSupported(): void
-    {
-        if (!$this->em->getConnection()->getDatabasePlatform() instanceof PostgreSQLPlatform) {
-            $this->markTestSkipped('sequences: PostgreSQL only');
-        }
-
-        $this->em->getConnection()->close();
-        $em = TestEntityManagerFactory::create($this->params);
-        $metadata = $em->getClassMetadata(RegistryKeyEntity::class);
-        $metadata->setIdGeneratorType(ClassMetadata::GENERATOR_TYPE_SEQUENCE);
-        $metadata->setSequenceGeneratorDefinition(['sequenceName' => 'registry_id_seq_test', 'allocationSize' => '1', 'initialValue' => '100']);
-        $metadata->setIdGenerator(new SequenceGenerator('registry_id_seq_test', 1));
-        $em->getConnection()->executeStatement('DROP SEQUENCE IF EXISTS registry_id_seq_test');
-        TestEntityManagerFactory::recreateSchema($em);
-
-        try {
-            $engine = new DoctrineRegistryEngine($em);
-            $engine->registryWrite(1, 'k', 'n', RegistryKeyType::STRING, 'a');
-            $engine->registryWrite(1, 'k', 'n', RegistryKeyType::STRING, 'b');
-            $engine->registryWrite(2, 'k', 'n', RegistryKeyType::STRING, 'c');
-
-            $this->assertSame([[100, 'b'], [102, 'c']], array_map(
-                static fn (array $row): array => [is_numeric($row[0]) ? (int) $row[0] : $row[0], $row[1]],
-                $em->getConnection()->fetchAllNumeric('SELECT id, value FROM registry ORDER BY id'),
-            ));
-        } finally {
-            $em->getConnection()->executeStatement('DROP TABLE IF EXISTS registry');
-            $em->getConnection()->executeStatement('DROP SEQUENCE IF EXISTS registry_id_seq_test');
-            $em->getConnection()->close();
-        }
     }
 }

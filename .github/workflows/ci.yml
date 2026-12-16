@@ -202,7 +202,8 @@ jobs:
       - name: Doctrine engine against PostgreSQL
         env:
           REGISTRY_DATABASE_URL: pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test
-        run: composer test-integration -- --filter DoctrineRegistryIntegrationTest --fail-on-skipped
+        # DoctrinePostgreSqlIntegrationTest: the PostgreSQL-only cases (sequence ids)
+        run: composer test-integration -- --filter 'DoctrineRegistryIntegrationTest|DoctrinePostgreSqlIntegrationTest' --fail-on-skipped
 
       - name: Redis engine against live redis
         env:

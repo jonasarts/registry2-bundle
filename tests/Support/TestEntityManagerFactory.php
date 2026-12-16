@@ -17,6 +17,7 @@ use Doctrine\DBAL\Driver;
 use Doctrine\DBAL\Driver\Middleware as DriverMiddleware;
 use Doctrine\DBAL\DriverManager;
 use Doctrine\DBAL\Logging\Middleware as LoggingMiddleware;
+use Doctrine\DBAL\Tools\DsnParser;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\ORMSetup;
 use Doctrine\ORM\Tools\SchemaTool;
@@ -25,8 +26,8 @@ use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use Psr\Log\LoggerInterface;
 
 /**
- * EntityManagers for the engine tests: in-memory SQLite (unit suite) or a real
- * database (integration suite), mapped from the bundle's entities.
+ * EntityManagers for the engine tests: in-memory SQLite or a real database
+ * (REGISTRY_DATABASE_URL), mapped from the bundle's entities.
  *
  * @phpstan-import-type Params from DriverManager
  */
@@ -44,6 +45,23 @@ final class TestEntityManagerFactory
         self::recreateSchema($em);
 
         return $em;
+    }
+
+    /**
+     * The connection parameters of REGISTRY_DATABASE_URL (e.g.
+     * `pdo-pgsql://postgres:postgres@127.0.0.1:5432/registry_test`), or null
+     * when it is not set.
+     *
+     * @return Params|null
+     */
+    public static function databaseParams(): ?array
+    {
+        $url = getenv('REGISTRY_DATABASE_URL');
+        if (false === $url || '' === $url) {
+            return null;
+        }
+
+        return (new DsnParser(['pdo-mysql' => 'pdo_mysql', 'pdo-pgsql' => 'pdo_pgsql', 'mysql' => 'pdo_mysql', 'pgsql' => 'pdo_pgsql']))->parse($url);
     }
 
     /**

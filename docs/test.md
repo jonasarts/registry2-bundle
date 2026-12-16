@@ -171,7 +171,7 @@ to the integration suite:
   on the Doctrine registry and on the Doctrine engine behind only
   `RegistryEngineInterface`, plus `registryResolveMany()` in one query.
 
-### integration — `tests/Integration/`: live services (`RegistryTest`, `DoctrineRegistryIntegrationTest`)
+### integration — `tests/Integration/`: live services (`RegistryTest`, `DoctrineRegistryIntegrationTest`, `DoctrinePostgreSqlIntegrationTest`)
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings
@@ -201,8 +201,10 @@ MariaDB or PostgreSQL database, incl. 64-bit user ids (`2^31`, `2^62 + 1`,
 `doctrine:schema:validate`), plus the 8.4 write path on the real platform: the
 native upsert, the clean-up against user 0 with its shared lock, the savepoint
 inside an open transaction, `registryResolveMany()` in one query, no flush of
-other pending changes, and (PostgreSQL) a sequence id generator. It
-skips unless `REGISTRY_DATABASE_URL` is set. **The `registry` and `system`
+other pending changes. It runs unchanged on both platforms (CI runs it with
+`--fail-on-skipped`); the PostgreSQL-only case, a sequence id generator, is in
+`DoctrinePostgreSqlIntegrationTest`, which skips on any other platform. Both
+skip unless `REGISTRY_DATABASE_URL` is set. **The `registry` and `system`
 tables of that database are dropped and recreated**, so use a throwaway
 database:
 
@@ -210,7 +212,7 @@ database:
 REGISTRY_DATABASE_URL='pdo-mysql://root:root@127.0.0.1:13306/registry_test' \
     composer test-integration -- --filter DoctrineRegistryIntegrationTest
 REGISTRY_DATABASE_URL='pdo-pgsql://postgres:postgres@127.0.0.1:15432/registry_test' \
-    composer test-integration -- --filter DoctrineRegistryIntegrationTest
+    composer test-integration -- --filter 'DoctrineRegistryIntegrationTest|DoctrinePostgreSqlIntegrationTest'
 ```
 
 SQLite is not a meaningful target: its `INTEGER` is always 64 bit, so it cannot
