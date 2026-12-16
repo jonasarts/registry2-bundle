@@ -60,9 +60,8 @@ breaking the listing.
 ## Using the Redis engine
 
 The Redis engine is optional and has **no** hard dependency on
-`snc/redis-bundle`. Select it and point `client_service` at any redis client
-service — a native `\Redis`, a `Predis\Client`, a `symfony/cache` redis adapter,
-or the `snc_redis.registry` service:
+`snc/redis-bundle`. Select it and point `client_service` at a phpredis client
+service — a native `\Redis` of your own or the `snc_redis.registry` service:
 
 ```yaml
 registry:
@@ -84,8 +83,12 @@ snc_redis:
             dsn: '%env(REDIS_URL)%'
 ```
 
-The client only needs the hash methods used by the engine
-(`hExists`, `hDel`, `hGet`, `hSet`, `hGetAll`, `keys`).
+phpredis (`\Redis`) is the supported and tested client. Predis is not
+supported: it sends its commands through `__call()`, so the engine rejects it
+("Unsupported redis client"). With phpredis the write with its clean-up and the
+resolution of a user's and user 0's values run as Lua scripts (`rawCommand()`):
+atomic, one round trip ([details](07-resolving.md#atomic-without-flushing)).
+`RedisCluster` runs the same steps one by one.
 
 ## Using both engines at once
 

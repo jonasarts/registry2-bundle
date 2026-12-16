@@ -1,5 +1,10 @@
 {
     "symbol-whitelist": [
+        "Doctrine\\DBAL\\Connection",
+        "Doctrine\\DBAL\\ParameterType",
+        "Doctrine\\DBAL\\Platforms\\AbstractMySQLPlatform",
+        "Doctrine\\DBAL\\Platforms\\PostgreSQLPlatform",
+        "Doctrine\\DBAL\\Platforms\\SQLitePlatform",
         "Doctrine\\ORM\\EntityManagerInterface",
         "Doctrine\\ORM\\Mapping\\Column",
         "Doctrine\\ORM\\Mapping\\Entity",

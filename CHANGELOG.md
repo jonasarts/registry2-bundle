@@ -7,6 +7,67 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Potentially breaking** (behaviour, no API change; see *Changed*):
+
+- The Doctrine engine no longer flushes the EntityManager when it writes or
+  deletes: an application that relied on `registryWrite()` (or `rd()`,
+  `registryReadOnce()`, `systemWrite()`, `systemDelete()`) flushing its own
+  pending changes as a side effect must flush them itself. Doctrine lifecycle
+  events no longer fire for these writes.
+- The clean-up of `registryWrite()` (a user's value equal to user 0's value is
+  not stored) compares the stored form: `true` and `'1'` (boolean) or `1.0`
+  and `1` (float) now count as equal, `{}` and `[]` (array) no longer do.
+
+### Added
+
+- `Registry\ResolvingRegistryInterface` (extends `RegistryInterface`, aliased
+  to the configured registry): `registryResolve()` returns a
+  `Value\ResolvedValue` with the effective value, its origin
+  (`Value\ValueSource`: `USER`, `USER_ZERO`, `DEFAULTS_FILE`, `NONE`) and the
+  stored form of the user's and of user 0's value, in one round trip;
+  `registryResolveMany()` resolves several entries of one user in one SQL query
+  (per 500 entries) or one Lua script.
+- Option `json_objects` on the resolve methods: JSON objects of type `a` come
+  back as `\stdClass`, so `{}` stays distinguishable from `[]`. Type `a` and the
+  existing read methods are unchanged.
+- `Value\ValueCodec`: the stored form of a value (`encode()`) and its decoding
+  (`decode()`), the one place the registry uses for both.
+- `Engine\AtomicRegistryEngineInterface` (`registryReadRaw()`,
+  `registryWriteRaw()` with `Engine\WriteOutcome`), implemented by both
+  engines. Custom engines that implement only `RegistryEngineInterface` keep
+  working through the step-by-step path.
+- Docs: [Resolving values](docs/07-resolving.md).
+- `compose.yaml` starts MariaDB and PostgreSQL next to redis, like the CI
+  services, on non-default ports (`16379`, `13306`, `15432`) so the
+  destructive tests never reach another project's server.
+
+### Changed
+
+- Doctrine engine: `registryWrite()`, `systemWrite()`, `registryDelete()` and
+  `systemDelete()` go through DBAL instead of the EntityManager: an upsert on
+  the unique index (`ON CONFLICT … DO UPDATE` on PostgreSQL and SQLite,
+  `ON DUPLICATE KEY UPDATE` on MySQL/MariaDB, `UPDATE` then `INSERT` on other
+  platforms) resp. a `DELETE`. Other pending changes of the EntityManager are
+  not flushed; a managed entity of the written entry is detached, so the next
+  read sees the stored value.
+- `registryWrite()` compares a user's value with the shared default (user 0's
+  value, else the defaults file's) by its stored form (`ValueCodec::encode()`),
+  and comparison and write are one atomic step: one transaction that reads
+  user 0's value with a shared lock (Doctrine; a savepoint inside an open
+  transaction), one Lua script (Redis with `rawCommand()`; `RedisCluster` and
+  clients without it run the same steps one by one). The return value is
+  unchanged.
+- Docs: phpredis is the one supported redis client of the Redis engine.
+  README, configuration docs and `UPGRADE-8.0.md` no longer name Predis or a
+  symfony/cache adapter: the engine has always rejected both ("Unsupported
+  redis client"). `suggest` lists `ext-redis` instead of `predis/predis`.
+- Tests: the Doctrine engine's write tests run on in-memory SQLite instead of a
+  mocked EntityManager (in the integration suite: an EntityManager's lowest
+  dependencies raise vendor deprecations on PHP 8.4+); the integration suite
+  also covers the upserts, the clean-up
+  and the one-query resolution on MariaDB and PostgreSQL with 64-bit user ids,
+  and the Lua scripts on a live redis.
+
 ## [8.3.0] - 2026-12-14
 
 ### Added

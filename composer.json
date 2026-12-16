@@ -47,8 +47,8 @@
         "symfony/validator": "^7.4 || ^8.0"
     },
     "suggest": {
+        "ext-redis": "phpredis, the redis client of the Redis engine (registry.redis.client_service).",
         "doctrine/doctrine-bundle": "If you want to use the DoctrineRegistry (default engine).",
-        "predis/predis": "A redis client usable as redis.client_service for the Redis engine.",
         "snc/redis-bundle": "One way to provide a redis client service for the Redis engine.",
         "symfony/doctrine-bridge": "Provides the UniqueEntity constraint used by the entities.",
         "symfony/form": "Required for the built-in CRUD controllers (ui.enabled).",

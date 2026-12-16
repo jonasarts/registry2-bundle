@@ -14,14 +14,15 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Tests\Support;
 
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
+use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
 
 /**
- * Stands in for an application service that type-hints RegistryInterface and
- * gets it through autowiring (registered by TestKernel as `test.registry_consumer`).
+ * Stands in for an application service that type-hints RegistryInterface (and
+ * ResolvingRegistryInterface) and gets them through autowiring (registered by TestKernel as `test.registry_consumer`).
  */
 final readonly class RegistryConsumer
 {
-    public function __construct(public RegistryInterface $registry)
+    public function __construct(public RegistryInterface $registry, public ResolvingRegistryInterface $resolving)
     {
     }
 }

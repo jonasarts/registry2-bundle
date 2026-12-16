@@ -12,6 +12,7 @@
 
 * [Using the bundle](03-basic-usage.md)
 * [Method aliases (shortcuts)](06-aliases.md)
+* [Resolving values: shared defaults, origin and stored form](07-resolving.md)
 
 ## Operations
 

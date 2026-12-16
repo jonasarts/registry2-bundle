@@ -14,19 +14,20 @@ in the Composer dist.
 
 - PHP 8.3+ (the CI matrix runs 8.3, 8.4 and 8.5)
 - Composer 2
-- For the integration suite: a redis server (a `compose.yaml` is provided)
+- For the integration suite: redis, MariaDB and PostgreSQL (a `compose.yaml`
+  is provided; its ports are `16379`, `13306` and `15432`)
 
 ## Local workflow
 
 ```bash
 composer install
 composer hooks                  # once per clone: activate .githooks/pre-commit
-docker compose up -d            # redis for the integration suite
+docker compose up -d --wait     # redis, MariaDB, PostgreSQL for the integration suite
 composer cs-check               # PHP-CS-Fixer (report)
 composer rector-check           # Rector (report)
 composer phpstan                # PHPStan
 composer test                   # unit suite
-REDIS_HOST=127.0.0.1 composer test-integration  # integration suite (live redis only with REDIS_HOST, DB only with REGISTRY_DATABASE_URL)
+REDIS_HOST=127.0.0.1 REDIS_PORT=16379 composer test-integration  # integration suite (live redis only with REDIS_HOST, DB only with REGISTRY_DATABASE_URL)
 docker compose down
 ```
 

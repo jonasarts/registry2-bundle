@@ -25,13 +25,13 @@ no longer comes in transitively.
 registry:
     engine: redis
     redis:
-        client_service: snc_redis.registry   # or your own \Redis / Predis / cache adapter service
+        client_service: snc_redis.registry   # or your own \Redis (phpredis) service
 ```
 
 If you keep using `snc/redis-bundle`, add it to your application's
 `composer.json` (it is still listed under `suggest`). You may instead provide a
-native `\Redis`, a `Predis\Client`, or a `symfony/cache` redis adapter as the
-`client_service`.
+native `\Redis` (phpredis) service of your own as the `client_service`; Predis
+is not supported (see [the configuration](docs/02-configuration.md#using-the-redis-engine)).
 
 The **Doctrine engine is the default** and needs no configuration.
 
@@ -105,7 +105,7 @@ services:
 
     jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry:
         arguments:
-            $redis: '@snc_redis.registry'   # any \Redis / Predis / cache-adapter service
+            $redis: '@snc_redis.registry'   # any \Redis (phpredis) service
             $registry_prefix: '%registry.redis.prefix%'
             $registry_delimiter: '%registry.globals.delimiter%'
             $default_values_filename: '%registry.globals.default_values%'

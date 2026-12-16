@@ -27,6 +27,8 @@ use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\BundleKernelTestCase;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
+use jonasarts\Bundle\RegistryBundle\Tests\Support\RegistryConsumer;
+use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
 use Throwable;
 
 /**
@@ -118,6 +120,34 @@ final class BundleWiringTest extends BundleKernelTestCase
         $client = $container->get('test.redis_client');
         $this->assertInstanceOf(InMemoryRedisClient::class, $client);
         $this->assertNotSame([], $client->hashes);
+    }
+
+    /**
+     * ResolvingRegistryInterface is autowired to the same registry service as
+     * RegistryInterface, for both engines, and resolves through it.
+     */
+    public function testResolvingRegistryInterfaceIsTheConfiguredRegistry(): void
+    {
+        foreach (['doctrine', 'redis'] as $engine) {
+            self::ensureKernelShutdown();
+            self::bootKernel(['scenario' => ['engine' => $engine]]);
+            if ('doctrine' === $engine) {
+                self::createSchema();
+            }
+
+            $consumer = self::getContainer()->get('test.registry_consumer');
+            $this->assertInstanceOf(RegistryConsumer::class, $consumer);
+            $this->assertSame($consumer->registry, $consumer->resolving, $engine);
+
+            $registry = $consumer->resolving;
+            $registry->registryWrite(0, 'ui', 'theme', RegistryKeyType::STRING, 'light');
+            $this->assertFalse($registry->registryWrite(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING, 'light'), $engine);
+
+            $resolved = $registry->registryResolve(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING);
+            $this->assertSame(['light', ValueSource::USER_ZERO], [$resolved->value, $resolved->source], $engine);
+            // tests/fixtures/registry_defaults.yaml
+            $this->assertSame(ValueSource::DEFAULTS_FILE, $registry->registryResolve(5, 'app', 'theme', RegistryKeyType::STRING)->source, $engine);
+        }
     }
 
     public function testRedisEngineNeedsNoDoctrine(): void
