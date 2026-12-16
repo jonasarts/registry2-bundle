@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.4.0] - 2026-12-16
+
 **Potentially breaking** (behaviour only, no API change):
 
 - Doctrine engine: writes and deletes no longer flush the EntityManager. Code
