@@ -7,9 +7,9 @@ version of `jonasarts/registry2-bundle` and shipped as a new patch release.
 
 | Version           | Supported                              |
 |-------------------|----------------------------------------|
-| 8.x, latest minor | yes                                    |
-| 8.x, older minor  | no (update to the latest 8.x minor)    |
-| < 8.0             | no                                     |
+| 9.x, latest minor | yes                                    |
+| 9.x, older minor  | no (update to the latest 9.x minor)    |
+| < 9.0             | no                                     |
 
 ## Reporting a vulnerability
 
