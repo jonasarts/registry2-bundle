@@ -17,8 +17,8 @@ use Closure;
 use DateTimeImmutable;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
-use jonasarts\Bundle\RegistryBundle\Value\ResolvedValue;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryResolvedValue;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -51,13 +51,13 @@ abstract class ResolvingRegistryTestCase extends TestCase
         $registry->registryWrite(self::USER, 'app', 'theme', 's', 'blue');
         $registry->registryWrite(0, 'app', 'size', 'i', 12);
 
-        $this->assertEquals(new ResolvedValue('blue', ValueSource::USER, 'blue', 'blue', 'light'), $registry->registryResolve(self::USER, 'app', 'theme', 's'));
-        $this->assertEquals(new ResolvedValue(12, ValueSource::USER_ZERO, '12', null, '12'), $registry->registryResolve(self::USER, 'app', 'size', 'i'));
-        $this->assertEquals(new ResolvedValue(7, ValueSource::DEFAULTS_FILE, null, null, null), $registry->registryResolve(self::USER, 'app', 'count', 'i'));
-        $this->assertEquals(new ResolvedValue(null, ValueSource::NONE, null, null, null), $registry->registryResolve(self::USER, 'app', 'none', 's'));
+        $this->assertEquals(new RegistryResolvedValue('blue', RegistryValueSource::USER, 'blue', 'blue', 'light'), $registry->registryResolve(self::USER, 'app', 'theme', 's'));
+        $this->assertEquals(new RegistryResolvedValue(12, RegistryValueSource::USER_ZERO, '12', null, '12'), $registry->registryResolve(self::USER, 'app', 'size', 'i'));
+        $this->assertEquals(new RegistryResolvedValue(7, RegistryValueSource::DEFAULTS_FILE, null, null, null), $registry->registryResolve(self::USER, 'app', 'count', 'i'));
+        $this->assertEquals(new RegistryResolvedValue(null, RegistryValueSource::NONE, null, null, null), $registry->registryResolve(self::USER, 'app', 'none', 's'));
 
         // user 0's own row counts as its own value
-        $this->assertEquals(new ResolvedValue('light', ValueSource::USER, 'light', 'light', 'light'), $registry->registryResolve(0, 'app', 'theme', 's'));
+        $this->assertEquals(new RegistryResolvedValue('light', RegistryValueSource::USER, 'light', 'light', 'light'), $registry->registryResolve(0, 'app', 'theme', 's'));
 
         // same effective values as the unchanged read methods
         $this->assertSame('blue', $registry->registryRead(self::USER, 'app', 'theme', 's'));
@@ -84,9 +84,9 @@ abstract class ResolvingRegistryTestCase extends TestCase
 
         $this->assertSame(['second', 'first', 3], array_keys($resolved));
         $this->assertTrue($resolved['second']->value);
-        $this->assertSame(ValueSource::USER_ZERO, $resolved['second']->source);
+        $this->assertSame(RegistryValueSource::USER_ZERO, $resolved['second']->source);
         $this->assertSame(1.5, $resolved['first']->value);
-        $this->assertSame(ValueSource::NONE, $resolved[3]->source);
+        $this->assertSame(RegistryValueSource::NONE, $resolved[3]->source);
         $this->assertSame([], $registry->registryResolveMany(self::USER, []));
     }
 
@@ -149,7 +149,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
 
             $this->assertTrue($registry->registryWrite(self::USER, 'k', 'n', $type, $own), $case);
             $this->assertSame(!$cleaned, $registry->registryExists(self::USER, 'k', 'n', $type), $case);
-            $this->assertSame($cleaned ? ValueSource::USER_ZERO : ValueSource::USER, $registry->registryResolve(self::USER, 'k', 'n', $type)->source, $case);
+            $this->assertSame($cleaned ? RegistryValueSource::USER_ZERO : RegistryValueSource::USER, $registry->registryResolve(self::USER, 'k', 'n', $type)->source, $case);
         }
     }
 
@@ -181,7 +181,7 @@ abstract class ResolvingRegistryTestCase extends TestCase
         $this->assertFalse($registry->registryWrite(self::USER, 'app', 'theme', 's', 'dark'));
         $this->assertFalse($registry->registryWrite(self::USER, 'app', 'count', 'i', 7));
         $this->assertTrue($registry->registryWrite(self::USER, 'app', 'count', 'i', 8));
-        $this->assertSame(ValueSource::USER, $registry->registryResolve(self::USER, 'app', 'count', 'i')->source);
+        $this->assertSame(RegistryValueSource::USER, $registry->registryResolve(self::USER, 'app', 'count', 'i')->source);
 
         // a value of user 0 replaces the file as the reference
         $registry->registryWrite(0, 'app', 'theme', 's', 'light');

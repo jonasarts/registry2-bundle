@@ -22,9 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `Registry\ResolvingRegistryInterface` (extends `RegistryInterface`, aliased
   to the configured registry): `registryResolve()` returns a
-  `Value\ResolvedValue` with the effective value, its origin
-  (`Value\ValueSource`: `USER`, `USER_ZERO`, `DEFAULTS_FILE`, `NONE`) and the
-  stored form of the user's and of user 0's value, in one round trip;
+  `Value\RegistryResolvedValue` with the effective value, its origin
+  (`Value\RegistryValueSource`: `USER`, `USER_ZERO`, `DEFAULTS_FILE`,
+  `NONE`) and the stored form of the user's and of user 0's value, in one
+  round trip;
   `registryResolveMany()` resolves several entries of one user in one SQL query
   (per 500 entries) or one Lua script.
 - Option `json_objects` on the resolve methods: JSON objects of type `a` come

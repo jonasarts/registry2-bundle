@@ -28,7 +28,7 @@ use jonasarts\Bundle\RegistryBundle\Registry\RegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\BundleKernelTestCase;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\RegistryConsumer;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use Throwable;
 
 /**
@@ -144,9 +144,9 @@ final class BundleWiringTest extends BundleKernelTestCase
             $this->assertFalse($registry->registryWrite(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING, 'light'), $engine);
 
             $resolved = $registry->registryResolve(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING);
-            $this->assertSame(['light', ValueSource::USER_ZERO], [$resolved->value, $resolved->source], $engine);
+            $this->assertSame(['light', RegistryValueSource::USER_ZERO], [$resolved->value, $resolved->source], $engine);
             // tests/fixtures/registry_defaults.yaml
-            $this->assertSame(ValueSource::DEFAULTS_FILE, $registry->registryResolve(5, 'app', 'theme', RegistryKeyType::STRING)->source, $engine);
+            $this->assertSame(RegistryValueSource::DEFAULTS_FILE, $registry->registryResolve(5, 'app', 'theme', RegistryKeyType::STRING)->source, $engine);
         }
     }
 

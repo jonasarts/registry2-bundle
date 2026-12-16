@@ -15,7 +15,7 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
-use jonasarts\Bundle\RegistryBundle\Value\ResolvedValue;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryResolvedValue;
 
 /**
  * The registry with resolution: a user's value, else user 0's value (the
@@ -40,7 +40,7 @@ interface ResolvingRegistryInterface extends RegistryInterface
      *
      * @throws RegistryException
      */
-    public function registryResolve(int $user_id, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): ResolvedValue;
+    public function registryResolve(int $user_id, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): RegistryResolvedValue;
 
     /**
      * Resolve several registry values of one user in one round trip (one SQL
@@ -51,7 +51,7 @@ interface ResolvingRegistryInterface extends RegistryInterface
      * @param array<K, array{string, string, string|RegistryKeyType}> $entries      [key, name, type]
      * @param bool                                                    $json_objects see registryResolve()
      *
-     * @return array<K, ResolvedValue> in the order and with the keys of $entries
+     * @return array<K, RegistryResolvedValue> in the order and with the keys of $entries
      *
      * @throws RegistryException
      */

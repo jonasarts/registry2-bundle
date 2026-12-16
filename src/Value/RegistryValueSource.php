@@ -16,9 +16,9 @@ namespace jonasarts\Bundle\RegistryBundle\Value;
 /**
  * Where a resolved registry value comes from.
  *
- * @see ResolvedValue
+ * @see RegistryResolvedValue
  */
-enum ValueSource: string
+enum RegistryValueSource: string
 {
     /** A value stored for the requested user id (for user 0: its own row). */
     case USER = 'user';

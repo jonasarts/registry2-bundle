@@ -26,7 +26,7 @@ use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\QueryLog;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\TestEntityManagerFactory;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -245,10 +245,10 @@ class DoctrineRegistryIntegrationTest extends TestCase
         ], json_objects: true);
 
         $this->assertCount(1, $this->log->sql);
-        $this->assertSame(['dark', ValueSource::USER, 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userZeroRaw]);
-        $this->assertSame(ValueSource::USER_ZERO, $resolved['cols']->source);
+        $this->assertSame(['dark', RegistryValueSource::USER, 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userZeroRaw]);
+        $this->assertSame(RegistryValueSource::USER_ZERO, $resolved['cols']->source);
         $this->assertSame('{"filters":{}}', json_encode($resolved['cols']->value));
-        $this->assertSame(ValueSource::NONE, $resolved['none']->source);
+        $this->assertSame(RegistryValueSource::NONE, $resolved['none']->source);
     }
 
     public function testWritesDoNotFlushOtherPendingChanges(): void

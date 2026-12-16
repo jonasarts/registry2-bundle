@@ -20,18 +20,18 @@ namespace jonasarts\Bundle\RegistryBundle\Value;
  * The raw values are the strings exactly as stored by the engine, so callers can
  * show "own value" and "shared default" side by side without a second query.
  */
-final readonly class ResolvedValue
+final readonly class RegistryResolvedValue
 {
     /**
-     * @param mixed       $value       the effective value, decoded for its type (null for NONE)
-     * @param ValueSource $source      where the effective value comes from
-     * @param string|null $raw         the stored form of the effective value; null for DEFAULTS_FILE and NONE
-     * @param string|null $userRaw     the stored form of the requested user's value, if any
-     * @param string|null $userZeroRaw the stored form of user 0's value, if any (for user 0: equal to $userRaw)
+     * @param mixed               $value       the effective value, decoded for its type (null for NONE)
+     * @param RegistryValueSource $source      where the effective value comes from
+     * @param string|null         $raw         the stored form of the effective value; null for DEFAULTS_FILE and NONE
+     * @param string|null         $userRaw     the stored form of the requested user's value, if any
+     * @param string|null         $userZeroRaw the stored form of user 0's value, if any (for user 0: equal to $userRaw)
      */
     public function __construct(
         public mixed $value,
-        public ValueSource $source,
+        public RegistryValueSource $source,
         public ?string $raw,
         public ?string $userRaw,
         public ?string $userZeroRaw,
