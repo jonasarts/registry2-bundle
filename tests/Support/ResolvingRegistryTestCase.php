@@ -16,6 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Tests\Support;
 use Closure;
 use DateTimeImmutable;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
+use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
 use jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface;
 use jonasarts\Bundle\RegistryBundle\Value\RegistryResolvedValue;
 use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
@@ -187,5 +188,159 @@ abstract class ResolvingRegistryTestCase extends TestCase
         $registry->registryWrite(0, 'app', 'theme', 's', 'light');
         $this->assertTrue($registry->registryWrite(self::USER, 'app', 'theme', 's', 'dark'));
         $this->assertSame('dark', $registry->registryRead(self::USER, 'app', 'theme', 's'));
+    }
+
+    /**
+     * The caller's default replaces the defaults file; user 0's value still
+     * comes first.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testWriteDefaultCleansUpAgainstTheCallersDefault(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS); // app:theme = dark
+
+        $this->assertFalse($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'blue', 'blue'));
+        $this->assertFalse($registry->registryExists(self::USER, 'app', 'theme', 's'));
+
+        // the defaults file is not consulted
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'dark', 'blue'));
+        $this->assertSame('dark', $registry->registryResolveDefault(self::USER, 'app', 'theme', 's', 'blue')->userRaw);
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'blue', 'blue'));
+        $this->assertFalse($registry->registryExists(self::USER, 'app', 'theme', 's'));
+        $this->assertEquals(new RegistryResolvedValue('blue', RegistryValueSource::CALLER_DEFAULT, 'blue', null, null), $registry->registryResolveDefault(self::USER, 'app', 'theme', 's', 'blue'));
+
+        // a value of user 0 replaces the caller's default as the reference
+        $registry->registryWrite(0, 'app', 'theme', 's', 'light');
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'blue', 'blue'));
+        $this->assertSame(RegistryValueSource::USER, $registry->registryResolveDefault(self::USER, 'app', 'theme', 's', 'blue')->source);
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'light', 'blue'));
+        $this->assertEquals(new RegistryResolvedValue('light', RegistryValueSource::USER_ZERO, 'light', null, 'light'), $registry->registryResolveDefault(self::USER, 'app', 'theme', 's', 'blue'));
+    }
+
+    /**
+     * The caller's default is compared by its stored form, like user 0's value.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testTheCallersDefaultIsComparedByStoredForm(Closure $factory): void
+    {
+        foreach (self::cleanUpProvider() as $case => [$type, $default, $own, $cleaned]) {
+            $registry = $factory(null);
+            $registry->registryWriteDefault(self::USER, 'k', 'n', $type, 'something else', $default);
+
+            $this->assertTrue($registry->registryWriteDefault(self::USER, 'k', 'n', $type, $own, $default), $case);
+            $this->assertSame(!$cleaned, $registry->registryExists(self::USER, 'k', 'n', $type), $case);
+            $this->assertSame($cleaned ? RegistryValueSource::CALLER_DEFAULT : RegistryValueSource::USER, $registry->registryResolveDefault(self::USER, 'k', 'n', $type, $default)->source, $case);
+        }
+    }
+
+    /**
+     * The clean-up is invisible to the reader: whether a value was stored or
+     * cleaned up, it resolves to its stored form decoded.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testTheCallersDefaultResolvesAsIfUserZeroHadStoredIt(Closure $factory): void
+    {
+        $registry = $factory(null);
+
+        $this->assertFalse($registry->registryWriteDefault(self::USER, 'ui', 'flag', 'b', true, '1'));
+        $this->assertEquals(new RegistryResolvedValue(true, RegistryValueSource::CALLER_DEFAULT, '1', null, null), $registry->registryResolveDefault(self::USER, 'ui', 'flag', 'b', '1'));
+
+        $this->assertEquals(new RegistryResolvedValue(1.0, RegistryValueSource::CALLER_DEFAULT, '1', null, null), $registry->registryResolveDefault(self::USER, 'ui', 'zoom', 'f', 1));
+        $this->assertSame(1_781_600_400, $registry->registryResolveDefault(self::USER, 'ui', 'since', 'd', new DateTimeImmutable('2026-06-16T11:00:00+02:00'))->value);
+
+        $objects = $registry->registryResolveDefault(self::USER, 'grid', 'columns', 'a', ['filters' => new stdClass()], json_objects: true);
+        $this->assertSame('{"filters":{}}', $objects->raw);
+        $this->assertSame('{"filters":{}}', json_encode($objects->value));
+        $this->assertSame(['filters' => []], $registry->registryResolveDefault(self::USER, 'grid', 'columns', 'a', ['filters' => new stdClass()])->value);
+    }
+
+    /**
+     * A default of null is a real default: stored form '' (the stored form of
+     * null), the defaults file stays out.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testANullDefaultIsARealDefault(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS); // app:theme = dark
+
+        $this->assertEquals(new RegistryResolvedValue('', RegistryValueSource::CALLER_DEFAULT, '', null, null), $registry->registryResolveDefault(self::USER, 'app', 'theme', 's', null));
+        $this->assertFalse($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', null, null));
+        $this->assertFalse($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', '', null));
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'theme', 's', 'dark', null));
+        $this->assertTrue($registry->registryExists(self::USER, 'app', 'theme', 's'));
+
+        // integer: null and 0 differ in stored form ('' vs '0')
+        $this->assertTrue($registry->registryWriteDefault(self::USER, 'app', 'count', 'i', 0, null));
+        $this->assertSame('0', $registry->registryResolveDefault(self::USER, 'app', 'count', 'i', null)->userRaw);
+        $this->assertSame(0, $registry->registryResolveDefault(self::USER + 1, 'app', 'count', 'i', null)->value);
+    }
+
+    /**
+     * User 0 always stores and never cleans up; its own row is USER.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testUserZeroIgnoresTheCallersDefault(Closure $factory): void
+    {
+        $registry = $factory(null);
+
+        $this->assertSame(RegistryValueSource::CALLER_DEFAULT, $registry->registryResolveDefault(0, 'app', 'theme', 's', 'blue')->source);
+        $this->assertTrue($registry->registryWriteDefault(0, 'app', 'theme', 's', 'blue', 'blue'));
+        $this->assertTrue($registry->registryExists(0, 'app', 'theme', 's'));
+        $this->assertEquals(new RegistryResolvedValue('blue', RegistryValueSource::USER, 'blue', 'blue', 'blue'), $registry->registryResolveDefault(0, 'app', 'theme', 's', 'other'));
+    }
+
+    /**
+     * Entries with and without a caller's default (null included) in one call.
+     *
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testResolveManyDefaultMixesEntriesWithAndWithoutDefault(Closure $factory): void
+    {
+        $registry = $factory(self::DEFAULTS); // app:theme = dark, app:count = 7
+        $registry->registryWrite(0, 'ui', 'size', 'i', 12);
+        $registry->registryWrite(self::USER, 'ui', 'mode', 's', 'compact');
+
+        $resolved = $registry->registryResolveManyDefault(self::USER, [
+            'file' => ['app', 'theme', 's'],
+            'caller' => ['app', 'count', 'i', 3],
+            'null' => ['app', 'none', 's', null],
+            'none' => ['app', 'none', 's'],
+            9 => ['ui', 'size', 'i', 5],
+            'own' => ['ui', 'mode', RegistryKeyType::STRING, 'wide'],
+        ]);
+
+        $this->assertSame(['file', 'caller', 'null', 'none', 9, 'own'], array_keys($resolved));
+        $this->assertEquals(new RegistryResolvedValue('dark', RegistryValueSource::DEFAULTS_FILE, null, null, null), $resolved['file']);
+        $this->assertEquals(new RegistryResolvedValue(3, RegistryValueSource::CALLER_DEFAULT, '3', null, null), $resolved['caller']);
+        $this->assertEquals(new RegistryResolvedValue('', RegistryValueSource::CALLER_DEFAULT, '', null, null), $resolved['null']);
+        $this->assertEquals(new RegistryResolvedValue(null, RegistryValueSource::NONE, null, null, null), $resolved['none']);
+        $this->assertEquals(new RegistryResolvedValue(12, RegistryValueSource::USER_ZERO, '12', null, '12'), $resolved[9]);
+        $this->assertSame(['compact', RegistryValueSource::USER], [$resolved['own']->value, $resolved['own']->source]);
+        $this->assertSame([], $registry->registryResolveManyDefault(self::USER, []));
+
+        // registryResolveMany() ignores a fourth element
+        $this->assertSame(RegistryValueSource::DEFAULTS_FILE, $registry->registryResolveMany(self::USER, [['app', 'count', 'i', 3]])[0]->source);
+    }
+
+    /**
+     * @param Closure(?string): ResolvingRegistryInterface $factory
+     */
+    #[DataProvider('registryProvider')]
+    public function testWriteDefaultRejectsANameWithTheDelimiter(Closure $factory): void
+    {
+        $this->expectException(RuntimeException::class);
+
+        $factory(null)->registryWriteDefault(self::USER, 'k', 'a:b', 's', 'x', 'y');
     }
 }

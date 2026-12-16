@@ -18,6 +18,7 @@ use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
+use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\InMemoryRedisClient;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\ScriptingRedisClient;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,6 +47,23 @@ final class RedisRegistryEngineScriptTest extends TestCase
         $this->assertIsString($script);
         $this->assertStringContainsString("redis.call('HGET', KEYS[2], ARGV[1])", $script);
         $this->assertSame(['2', 'app:registry:9223372036854775807:ui', 'app:registry:0:ui', 'theme:s', 'dark', '1', 'light'], [$numKeys, $userHash, $sharedHash, $field, $raw, $hasFallback, $fallback]);
+    }
+
+    /**
+     * registryWriteDefault() hands the caller's default, in its stored form, to
+     * the script as the fallback, in place of the defaults file's value.
+     */
+    public function testWriteDefaultSendsTheCallersDefaultAsFallback(): void
+    {
+        $redis = new ScriptingRedisClient();
+        $redis->reply = 1;
+        $registry = new RedisRegistry($redis, 'app', ':', __DIR__.'/../fixtures/registry_defaults.yaml'); // app:theme = dark
+
+        $this->assertTrue($registry->registryWriteDefault(\PHP_INT_MAX, 'app', 'theme', 's', 'blue', true));
+        $this->assertSame(['blue', '1', '1'], array_slice($redis->commands[0], 6));
+
+        $this->assertTrue($registry->registryWriteDefault(\PHP_INT_MAX, 'app', 'theme', 's', 'blue', null));
+        $this->assertSame(['blue', '1', ''], array_slice($redis->commands[1], 6));
     }
 
     public function testWriteRawWithoutFallbackFlagsIt(): void

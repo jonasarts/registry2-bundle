@@ -31,4 +31,11 @@ enum RegistryValueSource: string
 
     /** No value anywhere. */
     case NONE = 'none';
+
+    /**
+     * Neither the user nor user 0 has a value; the default given by the caller
+     * applies (only from the *Default() methods of
+     * {@see \jonasarts\Bundle\RegistryBundle\Registry\ResolvingRegistryInterface}).
+     */
+    case CALLER_DEFAULT = 'caller_default';
 }
