@@ -78,8 +78,10 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
   (recorded `rawCommand()`, reply mapping, unexpected replies) and the
   step-by-step path of `RedisCluster` and clients without `rawCommand()`.
 - `ResolvingRegistryTest` — `registryResolve()` / `registryResolveMany()`, their
-  `*Default()` variants with the caller's default, and the write clean-up by
-  stored form on the Redis registry (in-memory client)
+  `*Default()` variants with the caller's default, the write clean-up by
+  stored form and `registryNames()` (only the user's own names of exactly this
+  key, user 0 without fallback, byte order, each name once) on the Redis
+  registry (in-memory client)
   and on an engine with only `RegistryEngineInterface` (the step-by-step path);
   the scenarios live in `tests/Support/ResolvingRegistryTestCase.php`, the
   Doctrine sweep is in the integration suite.
@@ -87,13 +89,16 @@ exercised with mocked clients, so the suite is DB- and Redis-independent:
   incl. `json_objects`. `RedisRegistryEngineTest` also
   sweeps delimiters (single/multi-character, prefixes containing them), names
   and keys containing the delimiter, and unparsable entries through the
-  listings, delete and write (against the in-memory fake client).
+  listings, delete and write (against the in-memory fake client), and that
+  `registryNames()` reads one hash with `HKEYS` (or `HGETALL` without
+  `hKeys()`), never `KEYS`.
 - `EntityTest` / `EditableValueTest` — entity and value-object behaviour;
   `EditableValueTest` sweeps date/time timestamps across time zones and checks
   that the edit form's string reads back as the same timestamp.
 - `RegistryExtensionTest` — the DI layer (`configure()` + `loadExtension()`):
   default and overridden configuration, engine selection and the
-  `RegistryInterface` binding.
+  `RegistryInterface`, `ResolvingRegistryInterface` and
+  `ListingRegistryInterface` bindings.
 - `FinalityConventionTest` — every concrete class in `src/` is final, marked
   `@final` or a listed exception (Doctrine entities, the bundle class).
 - `ExceptionContractTest` — sweeps `src/`: every `throw new` throws one of the
@@ -122,8 +127,9 @@ and scenario.
   default engine, the entities are picked up by DoctrineBundle's auto-mapping,
   an application service gets `RegistryInterface` through autowiring, write /
   read / delete work through it (incl. `PHP_INT_MAX` user ids), the defaults
-  file is the last fallback, `ResolvingRegistryInterface` autowires the same
-  registry service and resolves through it (both engines), the Redis engine
+  file is the last fallback, `ResolvingRegistryInterface` and
+  `ListingRegistryInterface` autowire the same registry service and resolve
+  and list through it (both engines), the Redis engine
   uses the configured client
   service (an in-memory fake) and needs no Doctrine, and the CRUD controllers
   are off by default; swept over delimiters (`:`, `|`, `::`) and both engines,
@@ -170,14 +176,16 @@ to the integration suite:
   UPDATE/INSERT path of other platforms (DB2 SQL against SQLite).
 - `ResolvingDoctrineRegistryTest` — the scenarios of `ResolvingRegistryTest`
   on the Doctrine registry and on the Doctrine engine behind only
-  `RegistryEngineInterface`, plus `registryResolveMany()` in one query.
+  `RegistryEngineInterface`, plus `registryResolveMany()` and `registryNames()`
+  in one query each.
 
 ### integration — `tests/Integration/`: live services (`RegistryTest`, `DoctrineRegistryIntegrationTest`, `DoctrinePostgreSqlIntegrationTest`)
 
 `RegistryTest`: end-to-end test of `RedisRegistry` against a **real** redis
 server, incl. a prefix and a key containing the delimiter through the listings
-and delete, and the Lua scripts of the atomic write and the resolution (also
-with the caller's default). It is
+and delete, the Lua scripts of the atomic write and the resolution (also
+with the caller's default), and `registryNames()` (one `HKEYS`, no `KEYS`,
+counted with `INFO commandstats`). It is
 opt-in: it runs only when `REDIS_HOST` is set (port `REDIS_PORT`, default
 `6379`), so a local run never writes to a redis it was
 not pointed at. It skips when `REDIS_HOST` is unset, the phpredis extension is
@@ -203,7 +211,9 @@ MariaDB or PostgreSQL database, incl. 64-bit user ids (`2^31`, `2^62 + 1`,
 `doctrine:schema:validate`), plus the 8.4 write path on the real platform: the
 native upsert, the clean-up against user 0 with its shared lock, the savepoint
 inside an open transaction, `registryResolveMany()` in one query, no flush of
-other pending changes. It runs unchanged on both platforms (CI runs it with
+other pending changes, and `registryNames()`: the user's own names only, in
+one query that `EXPLAIN` shows as a lookup on the unique index (PostgreSQL
+with sequential scans turned off, since the test table is tiny). It runs unchanged on both platforms (CI runs it with
 `--fail-on-skipped`); the PostgreSQL-only case, a sequence id generator, is in
 `DoctrinePostgreSqlIntegrationTest`, which skips on any other platform. Both
 skip unless `REGISTRY_DATABASE_URL` is set. **The `registry` and `system`

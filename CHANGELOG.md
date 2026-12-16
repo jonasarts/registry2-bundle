@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `Registry\ListingRegistryInterface` (extends `ResolvingRegistryInterface`,
+  aliased to the configured registry): `registryNames($user_id, $key)` lists
+  the names of the values stored for exactly this user under this key, sorted
+  by byte order, each once. No fallback to user 0, no defaults file, no system
+  values. Doctrine: one query on the unique index; Redis: one `HKEYS`, no
+  `KEYS`. See [Resolving values](docs/07-resolving.md#list-a-users-own-names).
+- `Engine\ListingRegistryEngineInterface`, implemented by both engines; a
+  custom engine without it is listed through `registryAll()`.
+
 ## [9.0.0] - 2026-12-16
 
 **Breaking** (see [UPGRADE-9.0.md](UPGRADE-9.0.md)):

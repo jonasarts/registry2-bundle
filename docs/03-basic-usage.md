@@ -84,8 +84,9 @@ the key will not be written and an already older present user specific
 registry key will be removed. Values match when their stored form is the same
 string (for a boolean key `true` and `'1'` match, for an array key `{}` and `[]`
 do not); comparison and write are one atomic step and do not flush the
-EntityManager. See [Resolving values](07-resolving.md) for the details and for
-reading a value together with its origin.
+EntityManager. See [Resolving values](07-resolving.md) for the details, for
+reading a value together with its origin and for listing the names a user has
+stored under a key (`registryNames()`).
 
 ```php
     $rm = $this->registry; // injected RegistryInterface
