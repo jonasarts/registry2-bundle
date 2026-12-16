@@ -20,6 +20,7 @@ All installation instructions are in the [documentation](docs/index.md).
 ## Documentation
 
 * [Documentation index](docs/index.md)
+* [Upgrade from 8.x to 9.0](UPGRADE-9.0.md)
 * [Upgrade from 7.x to 8.0](UPGRADE-8.0.md)
 * [Change log](CHANGELOG.md)
 

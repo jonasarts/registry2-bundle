@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+Next release: 9.0.0
+
+**Breaking** (see [UPGRADE-9.0.md](UPGRADE-9.0.md)):
+
+- `ResolvingRegistryInterface` has three new methods (below), and
+  `DoctrineRegistryInterface` / `RedisRegistryInterface` extend it. Classes of
+  your own that implement one of them without extending `AbstractRegistry`
+  must add the missing methods.
+- The classes marked `@final` since 8.2 are `final`: `DoctrineRegistry`,
+  `RedisRegistry`, `DoctrineRegistryEngine`, `RedisRegistryEngine`,
+  `RegistryKey`, `SystemKey`, `RegistryController`, `SystemController`,
+  `RegistryType` and `SystemType`.
+
+### Added
+
+- A default from the caller in place of the defaults file:
+  `registryWriteDefault()` cleans up against user 0's value, else the given
+  default (atomically, like `registryWrite()`); `registryResolveDefault()` /
+  `registryResolveManyDefault()` resolve with it and report it as
+  `RegistryValueSource::CALLER_DEFAULT`. In `registryResolveManyDefault()` the
+  default is an optional fourth element per entry. A default of `null` is a
+  real default. See [Resolving values](docs/07-resolving.md#a-default-from-the-caller).
+
+### Changed
+
+- `DoctrineRegistryInterface` and `RedisRegistryInterface` extend
+  `ResolvingRegistryInterface` (was `RegistryInterface`), so the final
+  registries can be mocked through their interface.
+
 ## [8.4.0] - 2026-12-16
 
 **Potentially breaking** (behaviour only, no API change):

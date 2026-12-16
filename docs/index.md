@@ -18,6 +18,7 @@
 
 * [Optional CRUD UI](05-crud-ui.md)
 * [Database migrations (userid BIGINT, value NOT NULL)](04-migration.md)
+* [Upgrade from 8.x to 9.0](../UPGRADE-9.0.md)
 * [Upgrade from 7.x to 8.0](../UPGRADE-8.0.md)
 
 ## Development
