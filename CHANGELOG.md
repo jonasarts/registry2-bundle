@@ -33,7 +33,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Value\ValueCodec`: the stored form of a value (`encode()`) and its decoding
   (`decode()`), the one place the registry uses for both.
 - `Engine\AtomicRegistryEngineInterface` (`registryReadRaw()`,
-  `registryWriteRaw()` with `Engine\WriteOutcome`), implemented by both
+  `registryWriteRaw()` with `Engine\RegistryWriteOutcome`), implemented by both
   engines. Custom engines that implement only `RegistryEngineInterface` keep
   working through the step-by-step path.
 - Docs: [Resolving values](docs/07-resolving.md).

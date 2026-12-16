@@ -16,7 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Engine;
 /**
  * Result of {@see AtomicRegistryEngineInterface::registryWriteRaw()}.
  */
-enum WriteOutcome
+enum RegistryWriteOutcome
 {
     /** The value was inserted or updated. */
     case STORED;

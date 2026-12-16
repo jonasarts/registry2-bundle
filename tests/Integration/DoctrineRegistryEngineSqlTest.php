@@ -16,7 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Tests\Integration;
 use Doctrine\DBAL\Platforms\DB2Platform;
 use Doctrine\ORM\EntityManager;
 use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
-use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
@@ -194,7 +194,7 @@ final class DoctrineRegistryEngineSqlTest extends TestCase
 
     public function testWriteRawForUserZeroStoresWithoutComparing(): void
     {
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw(0, 'k', 'n', RegistryKeyType::STRING, 'v', 'v'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw(0, 'k', 'n', RegistryKeyType::STRING, 'v', 'v'));
         $this->assertSame('v', $this->engine->registryRead(0, 'k', 'n', RegistryKeyType::STRING));
     }
 
@@ -203,9 +203,9 @@ final class DoctrineRegistryEngineSqlTest extends TestCase
         $this->engine->registryWrite(0, 'k', 'n', RegistryKeyType::BOOLEAN, '1');
         $this->engine->registryWrite(7, 'k', 'n', RegistryKeyType::BOOLEAN, '');
 
-        $this->assertSame(WriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::BOOLEAN, '1', null));
+        $this->assertSame(RegistryWriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::BOOLEAN, '1', null));
         $this->assertFalse($this->engine->registryExists(7, 'k', 'n', RegistryKeyType::BOOLEAN));
-        $this->assertSame(WriteOutcome::UNCHANGED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::BOOLEAN, '1', null));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::BOOLEAN, '1', null));
         $this->assertCount(1, $this->rows('registry'));
     }
 
@@ -213,27 +213,27 @@ final class DoctrineRegistryEngineSqlTest extends TestCase
     {
         $this->engine->registryWrite(0, 'k', 'n', RegistryKeyType::ARRAY, '{}');
 
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::ARRAY, '[]', null));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::ARRAY, '[]', null));
         $this->assertSame('[]', $this->engine->registryRead(7, 'k', 'n', RegistryKeyType::ARRAY));
     }
 
     public function testWriteRawComparesWithTheFallbackOnlyWhenUserZeroHasNoValue(): void
     {
-        $this->assertSame(WriteOutcome::UNCHANGED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'other', 'file'));
-        $this->assertSame(WriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'other', 'file'));
+        $this->assertSame(RegistryWriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
 
         // user 0's value wins over the fallback
         $this->engine->registryWrite(0, 'k', 'n', RegistryKeyType::STRING, 'db');
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
-        $this->assertSame(WriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'db', 'file'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'file', 'file'));
+        $this->assertSame(RegistryWriteOutcome::REMOVED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::STRING, 'db', 'file'));
     }
 
     public function testWriteRawIgnoresAUserZeroValueOfAnotherType(): void
     {
         $this->engine->registryWrite(0, 'k', 'n', RegistryKeyType::STRING, '1');
 
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::INTEGER, '1', null));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw(7, 'k', 'n', RegistryKeyType::INTEGER, '1', null));
     }
 
     public function testWriteRawIsOneTransactionWithTwoStatements(): void
@@ -392,7 +392,7 @@ final class DoctrineRegistryEngineSqlTest extends TestCase
             $connection = $em->getConnection();
             $this->assertSame([['s', 'b']], $connection->fetchAllNumeric('SELECT type, value FROM registry'));
             $this->assertSame([['s', 'c']], $connection->fetchAllNumeric('SELECT type, value FROM "system"'));
-            $this->assertSame(WriteOutcome::STORED, $engine->registryWriteRaw(2, 'k', 'n', RegistryKeyType::STRING, 'd', null));
+            $this->assertSame(RegistryWriteOutcome::STORED, $engine->registryWriteRaw(2, 'k', 'n', RegistryKeyType::STRING, 'd', null));
             foreach ($log->sql as $sql) {
                 $this->assertStringNotContainsString('ON CONFLICT', $sql);
             }

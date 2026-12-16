@@ -16,7 +16,7 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 use DateTimeInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\AtomicRegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
-use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
@@ -198,7 +198,7 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
         $fallback_raw = 0 !== $user_id ? $this->defaultsFileRaw($key, $name, $internal_type) : null;
 
         if ($this->engine instanceof AtomicRegistryEngineInterface) {
-            return WriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
+            return RegistryWriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
         }
 
         // engines without atomic support: the same steps one by one

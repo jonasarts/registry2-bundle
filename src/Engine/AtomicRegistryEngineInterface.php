@@ -55,5 +55,5 @@ interface AtomicRegistryEngineInterface extends RegistryEngineInterface
      *
      * @throws RegistryException
      */
-    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): WriteOutcome;
+    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): RegistryWriteOutcome;
 }

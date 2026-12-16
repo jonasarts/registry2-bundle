@@ -188,7 +188,7 @@ class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
      * deleted or upserted. Inside an open transaction of the application this
      * runs in a savepoint (or, without savepoint support, as part of it).
      */
-    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): WriteOutcome
+    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): RegistryWriteOutcome
     {
         $coordinates = ['user_id' => $user_id, 'key' => $key, 'name' => $name];
 
@@ -196,14 +196,14 @@ class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
             $this->upsert(RegKey::class, $coordinates, $type, $raw);
             $this->detachRegistryKey($user_id, $key, $name);
 
-            return WriteOutcome::STORED;
+            return RegistryWriteOutcome::STORED;
         }
 
         $connection = $this->em->getConnection();
         $table = $this->table(RegKey::class);
         $c = $table['columns'];
 
-        $outcome = $this->atomically($connection, function (Connection $connection) use ($table, $c, $coordinates, $type, $raw, $fallback_raw): WriteOutcome {
+        $outcome = $this->atomically($connection, function (Connection $connection) use ($table, $c, $coordinates, $type, $raw, $fallback_raw): RegistryWriteOutcome {
             $platform = $connection->getDatabasePlatform();
             $lock = match (true) {
                 $platform instanceof PostgreSQLPlatform => ' FOR SHARE',
@@ -220,12 +220,12 @@ class DoctrineRegistryEngine implements AtomicRegistryEngineInterface
             if ($reference === $raw) {
                 $deleted = $this->delete(RegKey::class, $coordinates + ['type' => $type->value]);
 
-                return $deleted > 0 ? WriteOutcome::REMOVED : WriteOutcome::UNCHANGED;
+                return $deleted > 0 ? RegistryWriteOutcome::REMOVED : RegistryWriteOutcome::UNCHANGED;
             }
 
             $this->upsert(RegKey::class, $coordinates, $type, $raw);
 
-            return WriteOutcome::STORED;
+            return RegistryWriteOutcome::STORED;
         });
 
         $this->detachRegistryKey($user_id, $key, $name);

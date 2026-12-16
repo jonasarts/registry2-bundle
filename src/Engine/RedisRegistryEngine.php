@@ -268,7 +268,7 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
      * @throws InvalidArgumentException if the name contains the delimiter
      * @throws RuntimeException         if the server answers the script unexpectedly
      */
-    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): WriteOutcome
+    public function registryWriteRaw(int $user_id, string $key, string $name, RegistryKeyType $type, string $raw, ?string $fallback_raw): RegistryWriteOutcome
     {
         $this->assertWritableName($name);
 
@@ -278,7 +278,7 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
         if (0 === $user_id) {
             $this->redis->hSet($hashKey, $field, $raw);
 
-            return WriteOutcome::STORED;
+            return RegistryWriteOutcome::STORED;
         }
 
         $sharedKey = $this->getHashKey($key, 0);
@@ -287,9 +287,9 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
             $reply = $this->evalScript(self::WRITE_SCRIPT, [$hashKey, $sharedKey], [$field, $raw, null === $fallback_raw ? '0' : '1', $fallback_raw ?? '']);
 
             return match (is_numeric($reply) ? (int) $reply : null) {
-                1 => WriteOutcome::STORED,
-                2 => WriteOutcome::UNCHANGED,
-                3 => WriteOutcome::REMOVED,
+                1 => RegistryWriteOutcome::STORED,
+                2 => RegistryWriteOutcome::UNCHANGED,
+                3 => RegistryWriteOutcome::REMOVED,
                 default => throw new RuntimeException('Unexpected reply of the registry write script.'),
             };
         }
@@ -300,12 +300,12 @@ class RedisRegistryEngine implements AtomicRegistryEngineInterface
         if ($reference === $raw) {
             $deleted = $this->redis->hDel($hashKey, $field);
 
-            return is_int($deleted) && $deleted > 0 ? WriteOutcome::REMOVED : WriteOutcome::UNCHANGED;
+            return is_int($deleted) && $deleted > 0 ? RegistryWriteOutcome::REMOVED : RegistryWriteOutcome::UNCHANGED;
         }
 
         $this->redis->hSet($hashKey, $field, $raw);
 
-        return WriteOutcome::STORED;
+        return RegistryWriteOutcome::STORED;
     }
 
     /**
