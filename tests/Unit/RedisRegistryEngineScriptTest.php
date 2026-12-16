@@ -14,7 +14,7 @@ declare(strict_types=1);
 namespace jonasarts\Bundle\RegistryBundle\Tests\Unit;
 
 use jonasarts\Bundle\RegistryBundle\Engine\RedisRegistryEngine;
-use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
@@ -38,7 +38,7 @@ final class RedisRegistryEngineScriptTest extends TestCase
         $redis->reply = 1;
         $engine = new RedisRegistryEngine($redis, 'app', ':');
 
-        $this->assertSame(WriteOutcome::STORED, $engine->registryWriteRaw(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING, 'dark', 'light'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $engine->registryWriteRaw(\PHP_INT_MAX, 'ui', 'theme', RegistryKeyType::STRING, 'dark', 'light'));
 
         $this->assertCount(1, $redis->commands);
         [$command, $script, $numKeys, $userHash, $sharedHash, $field, $raw, $hasFallback, $fallback] = $redis->commands[0];
@@ -54,25 +54,25 @@ final class RedisRegistryEngineScriptTest extends TestCase
         $redis->reply = 2;
         $engine = new RedisRegistryEngine($redis, 'app', ':');
 
-        $this->assertSame(WriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'ui', 'theme', RegistryKeyType::STRING, 'dark', null));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'ui', 'theme', RegistryKeyType::STRING, 'dark', null));
         $this->assertSame(['0', ''], array_slice($redis->commands[0], 7));
     }
 
     /**
-     * @return array<string, array{mixed, WriteOutcome}>
+     * @return array<string, array{mixed, RegistryWriteOutcome}>
      */
     public static function writeReplyProvider(): array
     {
         return [
-            'stored' => [1, WriteOutcome::STORED],
-            'unchanged' => [2, WriteOutcome::UNCHANGED],
-            'removed' => [3, WriteOutcome::REMOVED],
-            'removed (string reply)' => ['3', WriteOutcome::REMOVED],
+            'stored' => [1, RegistryWriteOutcome::STORED],
+            'unchanged' => [2, RegistryWriteOutcome::UNCHANGED],
+            'removed' => [3, RegistryWriteOutcome::REMOVED],
+            'removed (string reply)' => ['3', RegistryWriteOutcome::REMOVED],
         ];
     }
 
     #[DataProvider('writeReplyProvider')]
-    public function testWriteRawMapsTheScriptReply(mixed $reply, WriteOutcome $outcome): void
+    public function testWriteRawMapsTheScriptReply(mixed $reply, RegistryWriteOutcome $outcome): void
     {
         $redis = new ScriptingRedisClient();
         $redis->reply = $reply;
@@ -95,7 +95,7 @@ final class RedisRegistryEngineScriptTest extends TestCase
         $redis = new ScriptingRedisClient();
         $engine = new RedisRegistryEngine($redis, 'app', ':');
 
-        $this->assertSame(WriteOutcome::STORED, $engine->registryWriteRaw(0, 'k', 'n', RegistryKeyType::STRING, 'v', 'v'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $engine->registryWriteRaw(0, 'k', 'n', RegistryKeyType::STRING, 'v', 'v'));
         $this->assertSame([], $redis->commands);
         $this->assertSame('v', $redis->hGet('app:registry:0:k', 'n:s'));
     }
@@ -182,7 +182,7 @@ final class RedisRegistryEngineScriptTest extends TestCase
         };
 
         $engine = new RedisRegistryEngine($cluster, 'app', ':');
-        $this->assertSame(WriteOutcome::STORED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'v', null));
+        $this->assertSame(RegistryWriteOutcome::STORED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'v', null));
         $this->assertSame([['v', null]], $engine->registryReadRaw(1, [['k', 'n', RegistryKeyType::STRING]]));
         $this->assertFalse($cluster->scripted);
     }
@@ -192,10 +192,10 @@ final class RedisRegistryEngineScriptTest extends TestCase
         $engine = new RedisRegistryEngine(new InMemoryRedisClient(), 'app', ':');
         $engine->registryWriteRaw(0, 'k', 'n', RegistryKeyType::STRING, 'shared', null);
 
-        $this->assertSame(WriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'shared', null));
-        $this->assertSame(WriteOutcome::STORED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'own', null));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'shared', null));
+        $this->assertSame(RegistryWriteOutcome::STORED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'own', null));
         $this->assertSame([['own', 'shared']], $engine->registryReadRaw(1, [['k', 'n', RegistryKeyType::STRING]]));
-        $this->assertSame(WriteOutcome::REMOVED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'shared', null));
-        $this->assertSame(WriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'k', 'no shared value', RegistryKeyType::STRING, 'file', 'file'));
+        $this->assertSame(RegistryWriteOutcome::REMOVED, $engine->registryWriteRaw(1, 'k', 'n', RegistryKeyType::STRING, 'shared', null));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $engine->registryWriteRaw(1, 'k', 'no shared value', RegistryKeyType::STRING, 'file', 'file'));
     }
 }

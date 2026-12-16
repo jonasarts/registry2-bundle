@@ -16,14 +16,14 @@ namespace jonasarts\Bundle\RegistryBundle\Registry;
 use DateTimeInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\AtomicRegistryEngineInterface;
 use jonasarts\Bundle\RegistryBundle\Engine\RegistryEngineInterface;
-use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Exception\InvalidArgumentException;
 use jonasarts\Bundle\RegistryBundle\Exception\RegistryException;
 use jonasarts\Bundle\RegistryBundle\Exception\RuntimeException;
-use jonasarts\Bundle\RegistryBundle\Value\ResolvedValue;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryResolvedValue;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use jonasarts\Bundle\RegistryBundle\Value\ValueCodec;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
 use JsonException;
 use Symfony\Component\Yaml\Yaml;
 
@@ -198,7 +198,7 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
         $fallback_raw = 0 !== $user_id ? $this->defaultsFileRaw($key, $name, $internal_type) : null;
 
         if ($this->engine instanceof AtomicRegistryEngineInterface) {
-            return WriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
+            return RegistryWriteOutcome::UNCHANGED !== $this->engine->registryWriteRaw($user_id, $key, $name, $internal_type, $raw, $fallback_raw);
         }
 
         // engines without atomic support: the same steps one by one
@@ -220,7 +220,7 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
     /**
      * @throws RegistryException
      */
-    public function registryResolve(int $user_id, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): ResolvedValue
+    public function registryResolve(int $user_id, string $key, string $name, string|RegistryKeyType $type, bool $json_objects = false): RegistryResolvedValue
     {
         return $this->registryResolveMany($user_id, [[$key, $name, $type]], $json_objects)[0];
     }
@@ -230,7 +230,7 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
      *
      * @param array<K, array{string, string, string|RegistryKeyType}> $entries
      *
-     * @return array<K, ResolvedValue>
+     * @return array<K, RegistryResolvedValue>
      *
      * @throws RegistryException
      */
@@ -257,13 +257,13 @@ abstract class AbstractRegistry implements ResolvingRegistryInterface
             [$own, $shared] = $raws[$index] ?? [null, null];
 
             if (null !== $own) {
-                $resolved[$index] = new ResolvedValue(ValueCodec::decode($type, $own, $json_objects), ValueSource::USER, $own, $own, $shared);
+                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $own, $json_objects), RegistryValueSource::USER, $own, $own, $shared);
             } elseif (null !== $shared) {
-                $resolved[$index] = new ResolvedValue(ValueCodec::decode($type, $shared, $json_objects), ValueSource::USER_ZERO, $shared, null, $shared);
+                $resolved[$index] = new RegistryResolvedValue(ValueCodec::decode($type, $shared, $json_objects), RegistryValueSource::USER_ZERO, $shared, null, $shared);
             } elseif ($this->use_yaml && isset($this->yaml['registry']) && array_key_exists($key.$this->delimiter.$name, $this->yaml['registry'])) {
-                $resolved[$index] = new ResolvedValue($this->readDefaultKeyValue('registry', $key, $name, $type, $json_objects), ValueSource::DEFAULTS_FILE, null, null, null);
+                $resolved[$index] = new RegistryResolvedValue($this->readDefaultKeyValue('registry', $key, $name, $type, $json_objects), RegistryValueSource::DEFAULTS_FILE, null, null, null);
             } else {
-                $resolved[$index] = new ResolvedValue(null, ValueSource::NONE, null, null, null);
+                $resolved[$index] = new RegistryResolvedValue(null, RegistryValueSource::NONE, null, null, null);
             }
         }
 

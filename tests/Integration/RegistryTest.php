@@ -17,7 +17,7 @@ use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyInterface;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\RedisRegistry;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use PHPUnit\Framework\TestCase;
 use Redis;
 use RedisException;
@@ -266,8 +266,8 @@ class RegistryTest extends TestCase
             'none' => ['ui', 'none', 's'],
         ], json_objects: true);
 
-        $this->assertSame(['blue', ValueSource::USER, 'blue', 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userRaw, $resolved['theme']->userZeroRaw]);
-        $this->assertSame([ValueSource::USER_ZERO, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
-        $this->assertSame([null, ValueSource::NONE, null, null], [$resolved['none']->value, $resolved['none']->source, $resolved['none']->userRaw, $resolved['none']->userZeroRaw]);
+        $this->assertSame(['blue', RegistryValueSource::USER, 'blue', 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userRaw, $resolved['theme']->userZeroRaw]);
+        $this->assertSame([RegistryValueSource::USER_ZERO, '{"filters":{}}'], [$resolved['cols']->source, json_encode($resolved['cols']->value)]);
+        $this->assertSame([null, RegistryValueSource::NONE, null, null], [$resolved['none']->value, $resolved['none']->source, $resolved['none']->userRaw, $resolved['none']->userZeroRaw]);
     }
 }

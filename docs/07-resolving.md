@@ -20,12 +20,12 @@ public function __construct(private readonly ResolvingRegistryInterface $registr
 ## Resolve one value
 
 ```php
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 
 $resolved = $this->registry->registryResolve($userId, 'ui', 'theme', 's');
 
 $resolved->value;        // the effective value, decoded like registryRead() does
-$resolved->source;       // ValueSource::USER | USER_ZERO | DEFAULTS_FILE | NONE
+$resolved->source;       // RegistryValueSource::USER | USER_ZERO | DEFAULTS_FILE | NONE
 $resolved->raw;          // stored form of the effective value (null for DEFAULTS_FILE / NONE)
 $resolved->userRaw;      // stored form of the user's own value, or null
 $resolved->userZeroRaw;  // stored form of user 0's value, or null

@@ -19,14 +19,14 @@ use Doctrine\DBAL\Types\BigIntType;
 use Doctrine\ORM\EntityManager;
 use Doctrine\ORM\Tools\SchemaTool;
 use jonasarts\Bundle\RegistryBundle\Engine\DoctrineRegistryEngine;
-use jonasarts\Bundle\RegistryBundle\Engine\WriteOutcome;
+use jonasarts\Bundle\RegistryBundle\Engine\RegistryWriteOutcome;
 use jonasarts\Bundle\RegistryBundle\Entity\RegistryKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Entity\SystemKeyEntity;
 use jonasarts\Bundle\RegistryBundle\Enum\RegistryKeyType;
 use jonasarts\Bundle\RegistryBundle\Registry\DoctrineRegistry;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\QueryLog;
 use jonasarts\Bundle\RegistryBundle\Tests\Support\TestEntityManagerFactory;
-use jonasarts\Bundle\RegistryBundle\Value\ValueSource;
+use jonasarts\Bundle\RegistryBundle\Value\RegistryValueSource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -197,15 +197,15 @@ class DoctrineRegistryIntegrationTest extends TestCase
     {
         $this->engine->registryWrite(0, 'grid', 'cols', RegistryKeyType::ARRAY, '{}');
 
-        $this->assertSame(WriteOutcome::UNCHANGED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '{}', null));
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '[]', null));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '{}', null));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '[]', null));
         $this->assertSame([['[]', '{}']], $this->engine->registryReadRaw($userId, [['grid', 'cols', RegistryKeyType::ARRAY]]));
-        $this->assertSame(WriteOutcome::REMOVED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '{}', null));
+        $this->assertSame(RegistryWriteOutcome::REMOVED, $this->engine->registryWriteRaw($userId, 'grid', 'cols', RegistryKeyType::ARRAY, '{}', null));
         $this->assertSame([[null, '{}']], $this->engine->registryReadRaw($userId, [['grid', 'cols', RegistryKeyType::ARRAY]]));
 
         // without a value of user 0: the fallback (defaults file) is the reference
-        $this->assertSame(WriteOutcome::UNCHANGED, $this->engine->registryWriteRaw($userId, 'grid', 'other', RegistryKeyType::STRING, 'x', 'x'));
-        $this->assertSame(WriteOutcome::STORED, $this->engine->registryWriteRaw($userId, 'grid', 'other', RegistryKeyType::STRING, 'y', 'x'));
+        $this->assertSame(RegistryWriteOutcome::UNCHANGED, $this->engine->registryWriteRaw($userId, 'grid', 'other', RegistryKeyType::STRING, 'x', 'x'));
+        $this->assertSame(RegistryWriteOutcome::STORED, $this->engine->registryWriteRaw($userId, 'grid', 'other', RegistryKeyType::STRING, 'y', 'x'));
     }
 
     public function testWriteRawLocksUserZerosRowAndIsOneTransaction(): void
@@ -245,10 +245,10 @@ class DoctrineRegistryIntegrationTest extends TestCase
         ], json_objects: true);
 
         $this->assertCount(1, $this->log->sql);
-        $this->assertSame(['dark', ValueSource::USER, 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userZeroRaw]);
-        $this->assertSame(ValueSource::USER_ZERO, $resolved['cols']->source);
+        $this->assertSame(['dark', RegistryValueSource::USER, 'light'], [$resolved['theme']->value, $resolved['theme']->source, $resolved['theme']->userZeroRaw]);
+        $this->assertSame(RegistryValueSource::USER_ZERO, $resolved['cols']->source);
         $this->assertSame('{"filters":{}}', json_encode($resolved['cols']->value));
-        $this->assertSame(ValueSource::NONE, $resolved['none']->source);
+        $this->assertSame(RegistryValueSource::NONE, $resolved['none']->source);
     }
 
     public function testWritesDoNotFlushOtherPendingChanges(): void
